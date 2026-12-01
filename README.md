@@ -11,6 +11,12 @@ Aplicação de console para gerenciamento de uma biblioteca. O projeto permite a
 - HikariCP
 - JUnit 6
 
+## Atualizações recentes
+
+- Projeto identificado na versão `1.0.0`.
+- Os cadastros de livros, usuários, exemplares e empréstimos usam `INSERT ... RETURNING` do PostgreSQL. Assim, após a gravação, a aplicação preenche no objeto o identificador e os campos `criado_em` e `atualizado_em` gerados pelo banco.
+- A consulta de empréstimos foi ajustada para permitir tanto a busca por ID quanto a listagem ordenada.
+
 ## Como funciona
 
 A aplicação é iniciada pela classe `Application`, que configura os DAOs, serviços e menus de console.
@@ -85,6 +91,20 @@ Em seguida, execute a classe `com.biblioteca.Application` pela sua IDE. O menu p
 
 > O `pom.xml` atual não possui uma configuração de plugin para executar a aplicação diretamente pelo Maven. Por isso, a execução pelo terminal com `mvn exec:java` não está disponível sem alterar a configuração do projeto.
 
+## Aviso do SLF4J ao usar o banco
+
+Na primeira operação que inicializa o HikariCP — normalmente um cadastro, mas também podendo ser uma consulta — o console pode exibir:
+
+```text
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+```
+
+Esse é um **aviso**, não um erro de cadastro ou de conexão. O HikariCP usa a API de logging SLF4J, mas o projeto não possui uma implementação de logger configurada. Por isso, o SLF4J usa o logger `NOP` (sem saída de logs) e a operação pode continuar normalmente.
+
+Caso seja necessário registrar logs do pool de conexões, adicione ao projeto uma implementação compatível com SLF4J, como `slf4j-simple` ou Logback. Sem essa dependência, o aviso pode ser ignorado durante o desenvolvimento.
+
 ## Funcionalidades
 
 - Cadastro, consulta, atualização e exclusão de livros
@@ -107,5 +127,6 @@ Em seguida, execute a classe `com.biblioteca.Application` pela sua IDE. O menu p
 
 - É necessário ter um PostgreSQL acessível com o banco e o esquema configurados antes de usar as operações do menu.
 - As credenciais ficam exclusivamente em `db.properties`, que deve ser criado localmente a partir do arquivo de exemplo.
-- Há problemas conhecidos na implementação JDBC atual: a busca por CPF usa a coluna incorreta, a consulta/listagem de empréstimos monta SQL inválido e o fluxo de atualização de empréstimos usa inserção. Essas operações precisam de correção no código antes de serem usadas em um ambiente real.
+- A busca de usuário por CPF consulta a coluna `id`; portanto, essa funcionalidade precisa de correção antes de uso em ambiente real.
+- A atualização de usuário ainda possui parâmetros SQL inconsistentes e precisa de correção antes de uso em ambiente real.
 - O schema não aceita o status `CANCELADO`, embora o menu e o serviço disponibilizem o cancelamento de empréstimos.

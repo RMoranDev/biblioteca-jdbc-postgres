@@ -62,7 +62,6 @@ public class EmprestimoDAOImpl implements EmprestimoDAO {
             JOIN exemplares ex ON ex.id = e.exemplar_id
             JOIN livros l ON l.id = ex.livro_id
             JOIN usuarios u ON u.id = e.usuario_id
-            WHERE e.id = ?
             """;
 
     @Override
@@ -78,9 +77,10 @@ public class EmprestimoDAOImpl implements EmprestimoDAO {
                     multa_paga
                 )
                 VALUES (?, ?, ?, ?, ?, ?, ?)
-                        """;
+                RETURNING id, criado_em, atualizado_em
+                """;
         try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setLong(1, emprestimo.getExemplarId());
             ps.setLong(2, emprestimo.getUsuarioId());
@@ -96,13 +96,13 @@ public class EmprestimoDAOImpl implements EmprestimoDAO {
             ps.setString(6, emprestimo.getStatus().name());
             ps.setBigDecimal(7, emprestimo.getMultaPaga());
 
-            ps.executeUpdate();
-
-            try (ResultSet rs = ps.getGeneratedKeys()) {
+            try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    emprestimo.setId(rs.getLong(1));
-                } else {
-                    throw new DAOException("Não foi possível obter o ID gerado para o empréstimo.");
+                    emprestimo.setId(rs.getLong("id"));
+                    emprestimo.setCriadoEm(
+                            rs.getObject("criado_em", OffsetDateTime.class));
+                    emprestimo.setAtualizadoEm(
+                            rs.getObject("atualizado_em", OffsetDateTime.class));
                 }
             }
 
@@ -157,7 +157,7 @@ public class EmprestimoDAOImpl implements EmprestimoDAO {
     @Override
     public boolean atualizar(Emprestimo emprestimo) {
         String sql = """
-                            UPDATE emprestimos
+                UPDATE emprestimos
                 SET
                     exemplar_id = ?,
                     usuario_id = ?,
@@ -167,7 +167,7 @@ public class EmprestimoDAOImpl implements EmprestimoDAO {
                     status = ?,
                     multa_paga = ?
                 WHERE id = ?
-                        """;
+                """;
         try (Connection conn = ConnectionFactory.getConnection();
                 PreparedStatement ps = conn.prepareStatement(sql)) {
 

@@ -35,23 +35,23 @@ public class UsuarioDAOImpl implements UsuarioDAO {
                     email,
                     telefone
                 ) VALUES (?, ?, ?, ?)
+                RETURNING id, criado_em, atualizado_em
                 """;
         try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(
-                        sql, Statement.RETURN_GENERATED_KEYS)) {
+                PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setString(1, usuario.getNome());
             ps.setString(2, usuario.getCpf());
             ps.setString(3, usuario.getEmail());
             ps.setString(4, usuario.getTelefone());
 
-            ps.executeUpdate();
-
-            try (ResultSet rs = ps.getGeneratedKeys()) {
+            try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    usuario.setId(rs.getLong(1));
-                } else {
-                    throw new DAOException("Não foi possível obter o ID gerado para o usuário.");
+                    usuario.setId(rs.getLong("id"));
+                    usuario.setCriadoEm(
+                            rs.getObject("criado_em", OffsetDateTime.class));
+                    usuario.setAtualizadoEm(
+                            rs.getObject("atualizado_em", OffsetDateTime.class));
                 }
             }
 
@@ -129,7 +129,7 @@ public class UsuarioDAOImpl implements UsuarioDAO {
     public boolean atualizar(Usuario usuario) {
         String sql = """
                 UPDATE usuarios
-                SET id = ?
+                SET id = ?,
                     nome = ?,
                     email = ?,
                     telefone = ?,

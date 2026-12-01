@@ -23,7 +23,7 @@ public class ExemplarDAOImpl implements ExemplarDAO {
                 e.observacoes,
                 e.criado_em,
                 e.atualizado_em,
-
+            
                 l.id AS livro_id,
                 l.titulo AS livro_titulo,
                 l.autor AS livro_autor,
@@ -32,7 +32,7 @@ public class ExemplarDAOImpl implements ExemplarDAO {
                 l.categoria AS livro_categoria,
                 l.criado_em AS livro_criado_em,
                 l.atualizado_em AS livro_atualizado_em
-
+            
             FROM exemplares e
             JOIN livros l ON l.id = e.livro_id
             """;
@@ -46,23 +46,23 @@ public class ExemplarDAOImpl implements ExemplarDAO {
                     status,
                     observacoes
                     ) VALUES (?, ?, ?, ?)
+                RETURNING id, criado_em, atualizado_em
                 """;
         try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(
-                        sql, Statement.RETURN_GENERATED_KEYS)) {
+             PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setLong(1, exemplar.getLivroId());
             ps.setString(2, exemplar.getCodigoPatrimonio());
             ps.setString(3, exemplar.getStatus().name());
             ps.setString(4, exemplar.getObservacoes());
 
-            ps.executeUpdate();
-
-            try (ResultSet rs = ps.getGeneratedKeys()) {
+            try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    exemplar.setId(rs.getLong(1));
-                } else {
-                    throw new DAOException("Não foi possível obter o ID gerado para o exemplar.");
+                    exemplar.setId(rs.getLong("id"));
+                    exemplar.setCriadoEm(
+                            rs.getObject("criado_em", OffsetDateTime.class));
+                    exemplar.setAtualizadoEm(
+                            rs.getObject("atualizado_em", OffsetDateTime.class));
                 }
             }
 
@@ -77,7 +77,7 @@ public class ExemplarDAOImpl implements ExemplarDAO {
     public Optional<Exemplar> buscarPorId(Long id) {
         String sql = SELECT_EXEMPLAR + " WHERE e.id = ?";
         try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setLong(1, id);
 
@@ -99,7 +99,7 @@ public class ExemplarDAOImpl implements ExemplarDAO {
         String sql = SELECT_EXEMPLAR + " WHERE e.codigo_patrimonio = ?";
 
         try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setString(1, codigoPatrimonio);
 
@@ -122,7 +122,7 @@ public class ExemplarDAOImpl implements ExemplarDAO {
         String sql = SELECT_EXEMPLAR + " WHERE e.livro_id = ? ORDER BY e.id";
 
         try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setLong(1, livroId);
 
@@ -145,8 +145,8 @@ public class ExemplarDAOImpl implements ExemplarDAO {
 
         String sql = SELECT_EXEMPLAR + " ORDER BY e.id";
         try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql);
-                ResultSet rs = ps.executeQuery()) {
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
 
             while (rs.next()) {
                 exemplares.add(extrairExemplar(rs));
@@ -170,7 +170,7 @@ public class ExemplarDAOImpl implements ExemplarDAO {
                 WHERE id = ?
                 """;
         try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setLong(1, exemplar.getLivroId());
             ps.setString(2, exemplar.getCodigoPatrimonio());
@@ -192,7 +192,7 @@ public class ExemplarDAOImpl implements ExemplarDAO {
                     WHERE id = ?
                 """;
         try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setLong(1, id);
 

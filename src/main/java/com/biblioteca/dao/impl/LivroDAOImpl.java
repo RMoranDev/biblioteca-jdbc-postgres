@@ -29,16 +29,17 @@ public class LivroDAOImpl implements LivroDAO {
     @Override
     public Livro salvar(Livro livro) {
         String sql = """
-                    INSERT INTO livros (
+                INSERT INTO livros (
                     titulo,
                     autor,
                     isbn,
                     ano_publicacao,
                     categoria
-                    ) VALUES (?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?)
+                RETURNING id, criado_em, atualizado_em
                 """;
         try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+             PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setString(1, livro.getTitulo());
             ps.setString(2, livro.getAutor());
@@ -46,13 +47,17 @@ public class LivroDAOImpl implements LivroDAO {
             ps.setInt(4, livro.getAnoPublicacao());
             ps.setString(5, livro.getCategoria());
 
-            ps.executeUpdate();
 
-            try (ResultSet rs = ps.getGeneratedKeys()) {
+            try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    livro.setId(rs.getLong(1));
+                    livro.setId(rs.getLong("id"));
+                    livro.setCriadoEm(
+                            rs.getObject("criado_em", OffsetDateTime.class));
+                    livro.setAtualizadoEm(
+                            rs.getObject("atualizado_em", OffsetDateTime.class));
                 } else {
-                    throw new DAOException("Não foi possível obter o ID gerado para o livro.");
+                    throw new DAOException(
+                            "Não foi possível recuperar os dados do livro cadastrado.");
                 }
 
             }
@@ -68,7 +73,7 @@ public class LivroDAOImpl implements LivroDAO {
     public Optional<Livro> buscarPorId(Long id) {
         String sql = SELECT_LIVRO + " WHERE id = ?";
         try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setLong(1, id);
 
@@ -87,7 +92,7 @@ public class LivroDAOImpl implements LivroDAO {
     public Optional<Livro> buscarPorIsbn(String isbn) {
         String sql = SELECT_LIVRO + " WHERE isbn = ?";
         try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, isbn);
 
             try (ResultSet rs = ps.executeQuery()) {
@@ -108,8 +113,8 @@ public class LivroDAOImpl implements LivroDAO {
 
         String sql = SELECT_LIVRO + " ORDER BY id";
         try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql);
-                ResultSet rs = ps.executeQuery()) {
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
 
             while (rs.next()) {
                 livros.add(extrairLivro(rs));
@@ -134,7 +139,7 @@ public class LivroDAOImpl implements LivroDAO {
                     WHERE id = ?
                 """;
         try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, livro.getTitulo());
             ps.setString(2, livro.getAutor());
             ps.setString(3, livro.getIsbn());
@@ -156,7 +161,7 @@ public class LivroDAOImpl implements LivroDAO {
                     WHERE id = ?
                 """;
         try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setLong(1, id);
 
