@@ -1,4 +1,4 @@
-package com.projetojdbc;
+package com.biblioteca;
 
 import static org.junit.jupiter.api.Assertions.*;
 
