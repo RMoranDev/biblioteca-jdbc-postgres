@@ -22,29 +22,24 @@ public class MenuPrincipal {
         int opcao;
         do {
             exibir();
-            opcao = LeitorConsole.lerInteiro(scanner, "Escolha uma opção: ");
+            opcao = LeitorConsole.lerOpcao(scanner, "Escolha uma opção: ", 0, 4);
             switch (opcao) {
                 case 1 -> menuLivro.iniciar();
                 case 2 -> menuUsuario.iniciar();
                 case 3 -> menuExemplar.iniciar();
                 case 4 -> menuEmprestimo.iniciar();
-                case 0 -> System.out.println("Encerrando o sistema...");
-                default -> System.out.println("Opção inválida.");
+                case 0 -> LeitorConsole.sucesso("Encerrando o sistema...");
+                default -> throw new IllegalStateException("Opção já validada.");
             }
         } while (opcao != 0);
     }
 
     private void exibir() {
-        System.out.println("""
-
-                =================================
-                        SISTEMA BIBLIOTECA
-                =================================
-                1 - Livros
-                2 - Usuários
-                3 - Exemplares
-                4 - Empréstimos
-                0 - Sair
-                """);
+        LeitorConsole.exibirMenu("SISTEMA BIBLIOTECA",
+                "1 - Livros",
+                "2 - Usuários",
+                "3 - Exemplares",
+                "4 - Empréstimos",
+                "0 - Sair");
     }
 }

@@ -16,29 +16,20 @@ public class MenuUsuario {
     public void iniciar() {
         int opcao;
         do {
-            System.out.println("""
-
-                    --- USUÁRIOS ---
-                    1 - Cadastrar
-                    2 - Listar
-                    3 - Buscar por ID
-                    4 - Atualizar
-                    5 - Excluir
-                    0 - Voltar
-                    """);
-            opcao = LeitorConsole.lerInteiro(scanner, "Escolha uma opção: ");
+            exibirMenu();
+            opcao = LeitorConsole.lerOpcao(scanner, "Escolha uma opção: ", 0, 5);
             try {
                 switch (opcao) {
                     case 1 -> cadastrar();
-                    case 2 -> usuarioService.buscarTodos().forEach(System.out::println);
-                    case 3 -> System.out.println(usuarioService.buscarPorId(lerId()));
+                    case 2 -> LeitorConsole.exibirLista("USUÁRIOS", usuarioService.buscarTodos());
+                    case 3 -> LeitorConsole.exibirResultado("USUÁRIO", usuarioService.buscarPorId(lerId()));
                     case 4 -> atualizar();
                     case 5 -> excluir();
                     case 0 -> { }
-                    default -> System.out.println("Opção inválida.");
+                    default -> throw new IllegalStateException("Opção já validada.");
                 }
             } catch (RuntimeException e) {
-                System.out.println("Erro: " + e.getMessage());
+                LeitorConsole.tratarErro(e);
             }
         } while (opcao != 0);
     }
@@ -48,7 +39,7 @@ public class MenuUsuario {
                 LeitorConsole.lerTexto(scanner, "CPF: "),
                 LeitorConsole.lerTexto(scanner, "E-mail: "),
                 LeitorConsole.lerTextoOpcional(scanner, "Telefone: "));
-        System.out.println("Usuário cadastrado: " + usuarioService.cadastrar(usuario));
+        LeitorConsole.sucesso("Usuário cadastrado: " + usuarioService.cadastrar(usuario));
     }
 
     private void atualizar() {
@@ -58,15 +49,26 @@ public class MenuUsuario {
         usuario.setTelefone(LeitorConsole.lerTextoOpcional(scanner, "Telefone: "));
         usuario.setAtivo(LeitorConsole.lerBooleano(scanner, "Usuário ativo (s/n): "));
         usuarioService.atualizar(usuario);
-        System.out.println("Usuário atualizado com sucesso.");
+        LeitorConsole.sucesso("Usuário atualizado.");
     }
 
     private void excluir() {
-        usuarioService.deletar(lerId());
-        System.out.println("Usuário excluído com sucesso.");
+        Long id = lerId();
+        if (!LeitorConsole.confirmar(scanner, "Confirma a exclusão do usuário ID " + id + "?")) {
+            LeitorConsole.aviso("Exclusão cancelada.");
+            return;
+        }
+        usuarioService.deletar(id);
+        LeitorConsole.sucesso("Usuário excluído.");
     }
 
     private Long lerId() {
-        return LeitorConsole.lerLong(scanner, "ID: ");
+        return LeitorConsole.lerId(scanner, "ID: ");
+    }
+
+    private void exibirMenu() {
+        LeitorConsole.exibirMenu("USUÁRIOS",
+                "1 - Cadastrar", "2 - Listar", "3 - Buscar por ID", "4 - Atualizar",
+                "5 - Excluir", "0 - Voltar ao menu principal");
     }
 }
