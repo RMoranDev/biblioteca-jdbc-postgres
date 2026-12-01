@@ -85,7 +85,7 @@ public class UsuarioDAOImpl implements UsuarioDAO {
 
     @Override
     public Optional<Usuario> buscarPorCpf(String cpf) {
-        String sql = SELECT_USUARIO + " WHERE id = ?";
+        String sql = SELECT_USUARIO + " WHERE cpf = ?";
         try (Connection conn = ConnectionFactory.getConnection();
                 PreparedStatement ps = conn.prepareStatement(sql)) {
 
@@ -129,22 +129,22 @@ public class UsuarioDAOImpl implements UsuarioDAO {
     public boolean atualizar(Usuario usuario) {
         String sql = """
                 UPDATE usuarios
-                SET id = ?,
-                    nome = ?,
+                SET nome = ?,
+                    cpf = ?,
                     email = ?,
                     telefone = ?,
-                    ativo = ?,
-                    atualizado_em = NOW()
+                    ativo = ?
                 WHERE id = ?
                 """;
         try (Connection conn = ConnectionFactory.getConnection();
                 PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setString(1, usuario.getNome());
-            ps.setString(2, usuario.getEmail());
-            ps.setString(3, usuario.getTelefone());
-            ps.setBoolean(4, usuario.isAtivo());
-            ps.setLong(5, usuario.getId());
+            ps.setString(2, usuario.getCpf());
+            ps.setString(3, usuario.getEmail());
+            ps.setString(4, usuario.getTelefone());
+            ps.setBoolean(5, usuario.isAtivo());
+            ps.setLong(6, usuario.getId());
 
             return ps.executeUpdate() > 0;
 

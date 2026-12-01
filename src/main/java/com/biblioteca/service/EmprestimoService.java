@@ -53,6 +53,10 @@ public class EmprestimoService {
 
         validarDisponibilidade(exemplar);
 
+        if (emprestimoDAO.existeEmprestimoAtivoPorExemplar(exemplarId)) {
+            throw new RegraNegocioException("Este exemplar já está emprestado.");
+        }
+
         LocalDate dataPrevistaDevolucao = LocalDate.now().plusDays(PRAZO_PADRAO_DIAS);
 
         Emprestimo novoEmprestimo = new Emprestimo(

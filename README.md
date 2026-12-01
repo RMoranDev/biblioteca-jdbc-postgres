@@ -127,6 +127,3 @@ Caso seja necessário registrar logs do pool de conexões, adicione ao projeto u
 
 - É necessário ter um PostgreSQL acessível com o banco e o esquema configurados antes de usar as operações do menu.
 - As credenciais ficam exclusivamente em `db.properties`, que deve ser criado localmente a partir do arquivo de exemplo.
-- A busca de usuário por CPF consulta a coluna `id`; portanto, essa funcionalidade precisa de correção antes de uso em ambiente real.
-- A atualização de usuário ainda possui parâmetros SQL inconsistentes e precisa de correção antes de uso em ambiente real.
-- O schema não aceita o status `CANCELADO`, embora o menu e o serviço disponibilizem o cancelamento de empréstimos.

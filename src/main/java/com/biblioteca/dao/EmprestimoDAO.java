@@ -20,4 +20,6 @@ public interface EmprestimoDAO {
     boolean existeEmprestimoEmAbertoPorUsuario(Long usuarioId);
 
     boolean existeEmprestimoPorExemplar(Long exemplarId);
+
+    boolean existeEmprestimoAtivoPorExemplar(Long exemplarId);
 }

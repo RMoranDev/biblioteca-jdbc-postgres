@@ -66,6 +66,11 @@ public class EmprestimoDAOImpl implements EmprestimoDAO {
 
     @Override
     public Emprestimo salvar(Emprestimo emprestimo) {
+        if (emprestimo.getId() != null) {
+            atualizar(emprestimo);
+            return emprestimo;
+        }
+
         String sql = """
                             INSERT INTO emprestimos (
                     exemplar_id,
@@ -254,6 +259,30 @@ public class EmprestimoDAOImpl implements EmprestimoDAO {
 
         } catch (SQLException e) {
             throw new DAOException("Erro ao verificar empréstimos do exemplar de ID: " + exemplarId, e);
+        }
+    }
+
+    @Override
+    public boolean existeEmprestimoAtivoPorExemplar(Long exemplarId) {
+        String sql = """
+                SELECT 1
+                FROM emprestimos
+                WHERE exemplar_id = ? AND status IN (?, ?)
+                LIMIT 1
+                """;
+        try (Connection conn = ConnectionFactory.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setLong(1, exemplarId);
+            ps.setString(2, StatusEmprestimo.ATIVO.name());
+            ps.setString(3, StatusEmprestimo.ATRASADO.name());
+
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+
+        } catch (SQLException e) {
+            throw new DAOException("Erro ao verificar empréstimo ativo do exemplar de ID: " + exemplarId, e);
         }
     }
 

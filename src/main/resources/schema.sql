@@ -159,7 +159,8 @@ CREATE TABLE IF NOT EXISTS public.emprestimos
             status IN (
                 'ATIVO',
                 'DEVOLVIDO',
-                'ATRASADO'
+                'ATRASADO',
+                'CANCELADO'
             )
         )
 );
