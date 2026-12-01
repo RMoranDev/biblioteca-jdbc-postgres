@@ -16,35 +16,26 @@ public class MenuLivro {
     public void iniciar() {
         int opcao;
         do {
-            System.out.println("""
-
-                    --- LIVROS ---
-                    1 - Cadastrar
-                    2 - Listar
-                    3 - Buscar por ID
-                    4 - Atualizar
-                    5 - Excluir
-                    0 - Voltar
-                    """);
-            opcao = LeitorConsole.lerInteiro(scanner, "Escolha uma opção: ");
+            exibirMenu();
+            opcao = LeitorConsole.lerOpcao(scanner, "Escolha uma opção: ", 0, 5);
             try {
                 switch (opcao) {
                     case 1 -> cadastrar();
-                    case 2 -> livroService.buscarTodos().forEach(System.out::println);
-                    case 3 -> System.out.println(livroService.buscarPorId(lerId()));
+                    case 2 -> LeitorConsole.exibirLista("LIVROS", livroService.buscarTodos());
+                    case 3 -> LeitorConsole.exibirResultado("LIVRO", livroService.buscarPorId(lerId()));
                     case 4 -> atualizar();
                     case 5 -> excluir();
                     case 0 -> { }
-                    default -> System.out.println("Opção inválida.");
+                    default -> throw new IllegalStateException("Opção já validada.");
                 }
             } catch (RuntimeException e) {
-                System.out.println("Erro: " + e.getMessage());
+                LeitorConsole.tratarErro(e);
             }
         } while (opcao != 0);
     }
 
     private void cadastrar() {
-        System.out.println("Livro cadastrado: " + livroService.cadastrar(lerDadosLivro()));
+        LeitorConsole.sucesso("Livro cadastrado: " + livroService.cadastrar(lerDadosLivro()));
     }
 
     private void atualizar() {
@@ -52,7 +43,7 @@ public class MenuLivro {
         Livro livro = lerDadosLivro();
         livro.setId(id);
         livroService.atualizar(livro);
-        System.out.println("Livro atualizado com sucesso.");
+        LeitorConsole.sucesso("Livro atualizado.");
     }
 
     private Livro lerDadosLivro() {
@@ -64,11 +55,22 @@ public class MenuLivro {
     }
 
     private void excluir() {
-        livroService.deletar(lerId());
-        System.out.println("Livro excluído com sucesso.");
+        Long id = lerId();
+        if (!LeitorConsole.confirmar(scanner, "Confirma a exclusão do livro ID " + id + "?")) {
+            LeitorConsole.aviso("Exclusão cancelada.");
+            return;
+        }
+        livroService.deletar(id);
+        LeitorConsole.sucesso("Livro excluído.");
     }
 
     private Long lerId() {
-        return LeitorConsole.lerLong(scanner, "ID: ");
+        return LeitorConsole.lerId(scanner, "ID: ");
+    }
+
+    private void exibirMenu() {
+        LeitorConsole.exibirMenu("LIVROS",
+                "1 - Cadastrar", "2 - Listar", "3 - Buscar por ID", "4 - Atualizar",
+                "5 - Excluir", "0 - Voltar ao menu principal");
     }
 }

@@ -20,42 +20,32 @@ public class MenuExemplar {
     public void iniciar() {
         int opcao;
         do {
-            System.out.println("""
-
-                    --- EXEMPLARES ---
-                    1 - Cadastrar
-                    2 - Listar
-                    3 - Buscar por ID
-                    4 - Atualizar
-                    5 - Excluir
-                    6 - Marcar como perdido
-                    0 - Voltar
-                    """);
-            opcao = LeitorConsole.lerInteiro(scanner, "Escolha uma opção: ");
+            exibirMenu();
+            opcao = LeitorConsole.lerOpcao(scanner, "Escolha uma opção: ", 0, 6);
             try {
                 switch (opcao) {
                     case 1 -> cadastrar();
-                    case 2 -> exemplarService.buscarTodos().forEach(System.out::println);
-                    case 3 -> System.out.println(exemplarService.buscarPorId(lerId()));
+                    case 2 -> LeitorConsole.exibirLista("EXEMPLARES", exemplarService.buscarTodos());
+                    case 3 -> LeitorConsole.exibirResultado("EXEMPLAR", exemplarService.buscarPorId(lerId()));
                     case 4 -> atualizar();
                     case 5 -> excluir();
                     case 6 -> marcarComoPerdido();
                     case 0 -> { }
-                    default -> System.out.println("Opção inválida.");
+                    default -> throw new IllegalStateException("Opção já validada.");
                 }
             } catch (RuntimeException e) {
-                System.out.println("Erro: " + e.getMessage());
+                LeitorConsole.tratarErro(e);
             }
         } while (opcao != 0);
     }
 
     private void cadastrar() {
-        Long livroId = LeitorConsole.lerLong(scanner, "ID do livro: ");
+        Long livroId = LeitorConsole.lerId(scanner, "ID do livro: ");
         Livro livro = livroService.buscarPorId(livroId);
         Exemplar exemplar = new Exemplar(livro,
                 LeitorConsole.lerTexto(scanner, "Código de patrimônio: "),
                 LeitorConsole.lerTextoOpcional(scanner, "Observações: "));
-        System.out.println("Exemplar cadastrado: " + exemplarService.cadastrar(exemplar));
+        LeitorConsole.sucesso("Exemplar cadastrado: " + exemplarService.cadastrar(exemplar));
     }
 
     private void atualizar() {
@@ -66,20 +56,31 @@ public class MenuExemplar {
                 LeitorConsole.lerTextoOpcional(scanner, "Observações: "));
         exemplar.setId(id);
         exemplarService.atualizar(exemplar);
-        System.out.println("Exemplar atualizado com sucesso.");
+        LeitorConsole.sucesso("Exemplar atualizado.");
     }
 
     private void excluir() {
-        exemplarService.deletar(lerId());
-        System.out.println("Exemplar excluído com sucesso.");
+        Long id = lerId();
+        if (!LeitorConsole.confirmar(scanner, "Confirma a exclusão do exemplar ID " + id + "?")) {
+            LeitorConsole.aviso("Exclusão cancelada.");
+            return;
+        }
+        exemplarService.deletar(id);
+        LeitorConsole.sucesso("Exemplar excluído.");
     }
 
     private void marcarComoPerdido() {
         exemplarService.marcarComoPerdido(lerId());
-        System.out.println("Exemplar marcado como perdido.");
+        LeitorConsole.sucesso("Exemplar marcado como perdido.");
     }
 
     private Long lerId() {
-        return LeitorConsole.lerLong(scanner, "ID: ");
+        return LeitorConsole.lerId(scanner, "ID: ");
+    }
+
+    private void exibirMenu() {
+        LeitorConsole.exibirMenu("EXEMPLARES",
+                "1 - Cadastrar", "2 - Listar", "3 - Buscar por ID", "4 - Atualizar",
+                "5 - Excluir", "6 - Marcar como perdido", "0 - Voltar ao menu principal");
     }
 }
