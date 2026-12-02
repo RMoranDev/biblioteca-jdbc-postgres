@@ -19,14 +19,19 @@ public class Emprestimo {
     private OffsetDateTime criadoEm;
     private OffsetDateTime atualizadoEm;
 
-    public Emprestimo() {
-    }
+    public Emprestimo(
+            Exemplar exemplar,
+            Usuario usuario,
+            LocalDate dataPrevistaDevolucao) {
 
-    public Emprestimo(Exemplar exemplar, Usuario usuario, LocalDate dataPrevistaDevolucao) {
-        setExemplar(exemplar);
-        setUsuario(usuario);
+        validarExemplar(exemplar);
+        validarUsuario(usuario);
+        validarDataPrevistaDevolucao(dataPrevistaDevolucao);
+        this.exemplar = exemplar;
+        this.usuario = usuario;
         this.dataEmprestimo = OffsetDateTime.now();
-        setDataPrevistaDevolucao(dataPrevistaDevolucao);
+        this.dataPrevistaDevolucao = dataPrevistaDevolucao;
+
         this.status = StatusEmprestimo.ATIVO;
         this.multaPaga = BigDecimal.ZERO;
     }
@@ -43,12 +48,6 @@ public class Emprestimo {
             OffsetDateTime criadoEm,
             OffsetDateTime atualizadoEm) {
 
-        validarExemplar(exemplar);
-        validarUsuario(usuario);
-        validarDataPrevistaDevolucao(dataPrevistaDevolucao);
-        validarStatus(status);
-        validarMultaPaga(multaPaga);
-
         this.id = id;
         this.exemplar = exemplar;
         this.usuario = usuario;
@@ -63,6 +62,7 @@ public class Emprestimo {
 
     public void registrarDevolucao(OffsetDateTime dataDevolucao) {
         exigirAtivo("devolver");
+        validarDataDevolucaoEfetiva(dataEmprestimo, dataDevolucao);
         this.dataDevolucaoEfetiva = dataDevolucao;
         this.status = StatusEmprestimo.DEVOLVIDO;
     }
@@ -70,6 +70,17 @@ public class Emprestimo {
     public void cancelar() {
         exigirAtivo("cancelar");
         this.status = StatusEmprestimo.CANCELADO;
+    }
+
+    public boolean isAtrasado() {
+        return isAtrasado(LocalDate.now());
+    }
+
+    public boolean isAtrasado(LocalDate dataReferencia) {
+        Objects.requireNonNull(dataReferencia, "Data de referência não pode ser nula.");
+        return status == StatusEmprestimo.ATIVO
+                && dataPrevistaDevolucao != null
+                && dataReferencia.isAfter(dataPrevistaDevolucao);
     }
 
     private void exigirAtivo(String acao) {
@@ -83,12 +94,12 @@ public class Emprestimo {
         this.multaPaga = this.multaPaga.add(valor);
     }
 
-    // Getters e Setters
     public Long getId() {
         return id;
     }
 
     public void setId(Long id) {
+        validarId(id);
         this.id = id;
     }
 
@@ -123,6 +134,10 @@ public class Emprestimo {
     }
 
     public void setDataEmprestimo(OffsetDateTime dataEmprestimo) {
+        validarDataEmprestimo(dataEmprestimo);
+        if (dataDevolucaoEfetiva != null) {
+            validarDataDevolucaoEfetiva(dataEmprestimo, dataDevolucaoEfetiva);
+        }
         this.dataEmprestimo = dataEmprestimo;
     }
 
@@ -140,6 +155,16 @@ public class Emprestimo {
     }
 
     public void setDataDevolucaoEfetiva(OffsetDateTime dataDevolucaoEfetiva) {
+        if (dataDevolucaoEfetiva != null) {
+            if (status == StatusEmprestimo.ATIVO) {
+                throw new IllegalStateException(
+                        "Use registrarDevolucao(OffsetDateTime) para registrar a devolução.");
+            }
+            validarDataDevolucaoEfetiva(dataEmprestimo, dataDevolucaoEfetiva);
+        } else if (status == StatusEmprestimo.DEVOLVIDO) {
+            throw new IllegalArgumentException(
+                    "Empréstimo devolvido deve possuir data de devolução efetiva.");
+        }
         this.dataDevolucaoEfetiva = dataDevolucaoEfetiva;
     }
 
@@ -185,12 +210,38 @@ public class Emprestimo {
         this.atualizadoEm = atualizadoEm;
     }
 
+    private void validarId(Long id) {
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException("ID do empréstimo deve ser maior que zero.");
+        }
+    }
+
     private void validarExemplar(Exemplar exemplar) {
         if (exemplar == null) {
             throw new IllegalArgumentException("Exemplar não pode ser nulo.");
         }
-        if (exemplar.getId() == null) {
-            throw new IllegalArgumentException("Exemplar deve possuir um ID.");
+        if (exemplar.getId() == null || exemplar.getId() <= 0) {
+            throw new IllegalArgumentException("Exemplar deve possuir um ID válido.");
+        }
+    }
+
+    private void validarDataEmprestimo(OffsetDateTime dataEmprestimo) {
+        if (dataEmprestimo == null) {
+            throw new IllegalArgumentException("Data do empréstimo não pode ser nula.");
+        }
+    }
+
+    private void validarDataDevolucaoEfetiva(
+            OffsetDateTime dataEmprestimo,
+            OffsetDateTime dataDevolucaoEfetiva) {
+
+        if (dataDevolucaoEfetiva == null) {
+            throw new IllegalArgumentException("Data de devolução efetiva não pode ser nula.");
+        }
+        validarDataEmprestimo(dataEmprestimo);
+        if (dataDevolucaoEfetiva.isBefore(dataEmprestimo)) {
+            throw new IllegalArgumentException(
+                    "Data de devolução não pode ser anterior à data do empréstimo.");
         }
     }
 
@@ -198,32 +249,35 @@ public class Emprestimo {
         if (usuario == null) {
             throw new IllegalArgumentException("Usuario não pode ser nulo.");
         }
-        if (usuario.getId() == null) {
-            throw new IllegalArgumentException("Usuario deve possuir um ID.");
+        if (usuario.getId() == null || usuario.getId() <= 0) {
+            throw new IllegalArgumentException("Usuário deve possuir um ID válido.");
         }
     }
 
-    private void validarDataPrevistaDevolucao(LocalDate data) {
-        if (data == null) {
-            throw new IllegalArgumentException("Data de devolução não pode ser nula.");
+    private void validarDataPrevistaDevolucao(LocalDate dataPrevistaDevolucao) {
+        if (dataPrevistaDevolucao == null) {
+            throw new IllegalArgumentException("Data prevista de devolução não pode ser nula.");
         }
     }
 
     private void validarStatus(StatusEmprestimo status) {
         if (status == null) {
-            throw new IllegalArgumentException("Status não pode ser nulo.");
+            throw new IllegalArgumentException("Status do empréstimo não pode ser nulo.");
         }
     }
 
-    private void validarMultaPaga(BigDecimal multa) {
-        if (multa == null) {
-            throw new IllegalArgumentException("Multa não pode ser nula.");
+    private void validarMultaPaga(BigDecimal multaPaga) {
+        if (multaPaga == null) {
+            throw new IllegalArgumentException("Multa paga não pode ser nula.");
         }
-        if (multa.compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("A multa não pode ser negativa.");
+
+        if (multaPaga.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Multa paga não pode ser negativa.");
         }
-        if (multa.scale() > 2) {
-            throw new IllegalArgumentException("Multa não pode ter mais de 2 casas decimais.");
+
+        if (multaPaga.scale() > 2) {
+            throw new IllegalArgumentException(
+                    "Multa paga não pode ter mais de 2 casas decimais.");
         }
     }
 
@@ -231,9 +285,8 @@ public class Emprestimo {
     public boolean equals(Object o) {
         if (this == o)
             return true;
-        if (o == null || getClass() != o.getClass())
+        if (!(o instanceof Emprestimo that))
             return false;
-        Emprestimo that = (Emprestimo) o;
         return id != null && id.equals(that.id);
     }
 

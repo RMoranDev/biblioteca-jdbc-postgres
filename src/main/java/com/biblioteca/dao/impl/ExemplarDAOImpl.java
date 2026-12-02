@@ -63,6 +63,9 @@ public class ExemplarDAOImpl implements ExemplarDAO {
                             rs.getObject("criado_em", OffsetDateTime.class));
                     exemplar.setAtualizadoEm(
                             rs.getObject("atualizado_em", OffsetDateTime.class));
+                } else {
+                    throw new DAOException(
+                            "Não foi possível recuperar os dados do exemplar cadastrado.");
                 }
             }
 
@@ -200,6 +203,28 @@ public class ExemplarDAOImpl implements ExemplarDAO {
 
         } catch (SQLException e) {
             throw new DAOException("Erro ao deletar o exemplar de ID: " + id, e);
+        }
+    }
+
+    @Override
+    public boolean existePorLivro(Long livroId) {
+        String sql = """
+                SELECT 1
+                FROM exemplares
+                WHERE livro_id = ?
+                LIMIT 1
+                """;
+        try (Connection conn = ConnectionFactory.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setLong(1, livroId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+
+        } catch (SQLException e) {
+            throw new DAOException("Erro ao verificar exemplares do livro de ID: " + livroId, e);
         }
     }
 

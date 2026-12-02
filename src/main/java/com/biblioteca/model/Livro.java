@@ -2,13 +2,14 @@ package com.biblioteca.model;
 
 import java.time.OffsetDateTime;
 import java.time.Year;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
 public class Livro {
-    private static final int TITULO_MAX_LENGTH = 500;
-    private static final int AUTOR_MAX_LENGTH = 300;
-    private static final int CATEGORIA_MAX_LENGTH = 100;
+    private static final int TITULO_MAX_LENGTH = 255;
+    private static final int AUTOR_MAX_LENGTH = 150;
+    private static final int CATEGORIA_MAX_LENGTH = 50;
     private static final int ANO_PUBLICACAO_MINIMO = 1450;
 
     private static final Pattern ISBN_PATTERN = Pattern.compile("^(?:\\d{9}[\\dXx]|\\d{13})$");
@@ -23,19 +24,30 @@ public class Livro {
     private OffsetDateTime criadoEm;
     private OffsetDateTime atualizadoEm;
 
-    public Livro() {
+    public Livro(
+            String titulo,
+            String autor,
+            String isbn,
+            Integer anoPublicacao,
+            String categoria) {
+
+        this.titulo = validarENormalizarTitulo(titulo);
+        this.autor = validarENormalizarAutor(autor);
+        this.isbn = normalizarIsbn(isbn);
+        this.anoPublicacao = validarENormalizarAnoPublicacao(anoPublicacao);
+        this.categoria = validarENormalizarCategoria(categoria);
     }
 
-    public Livro(String titulo, String autor, String isbn, Integer anoPublicacao, String categoria) {
-        setTitulo(titulo);
-        setAutor(autor);
-        setIsbn(isbn);
-        setAnoPublicacao(anoPublicacao);
-        setCategoria(categoria);
-    }
+    public Livro(
+            Long id,
+            String titulo,
+            String autor,
+            String isbn,
+            Integer anoPublicacao,
+            String categoria,
+            OffsetDateTime criadoEm,
+            OffsetDateTime atualizadoEm) {
 
-    public Livro(Long id, String titulo, String autor, String isbn, Integer anoPublicacao,
-            String categoria, OffsetDateTime criadoEm, OffsetDateTime atualizadoEm) {
         this.id = id;
         this.titulo = titulo;
         this.autor = autor;
@@ -51,6 +63,7 @@ public class Livro {
     }
 
     public void setId(Long id) {
+        validarId(id);
         this.id = id;
     }
 
@@ -59,8 +72,7 @@ public class Livro {
     }
 
     public void setTitulo(String titulo) {
-        validarTitulo(titulo);
-        this.titulo = titulo.trim();
+        this.titulo = validarENormalizarTitulo(titulo);
     }
 
     public String getIsbn() {
@@ -68,9 +80,7 @@ public class Livro {
     }
 
     public void setIsbn(String isbn) {
-        String normalizado = normalizarIsbn(isbn);
-        validarIsbn(normalizado);
-        this.isbn = normalizado;
+        this.isbn = normalizarIsbn(isbn);
     }
 
     public String getAutor() {
@@ -78,8 +88,7 @@ public class Livro {
     }
 
     public void setAutor(String autor) {
-        validarAutor(autor);
-        this.autor = autor.trim();
+        this.autor = validarENormalizarAutor(autor);
     }
 
     public Integer getAnoPublicacao() {
@@ -87,8 +96,7 @@ public class Livro {
     }
 
     public void setAnoPublicacao(Integer anoPublicacao) {
-        validarAnoPublicacao(anoPublicacao);
-        this.anoPublicacao = anoPublicacao;
+        this.anoPublicacao = validarENormalizarAnoPublicacao(anoPublicacao);
     }
 
     public String getCategoria() {
@@ -96,8 +104,7 @@ public class Livro {
     }
 
     public void setCategoria(String categoria) {
-        validarCategoria(categoria);
-        this.categoria = categoria.trim();
+        this.categoria = validarENormalizarCategoria(categoria);
     }
 
     public OffsetDateTime getCriadoEm() {
@@ -116,37 +123,57 @@ public class Livro {
         this.atualizadoEm = atualizadoEm;
     }
 
-    private void validarTitulo(String titulo) {
+    private void validarId(Long id) {
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException(
+                    "ID do livro deve ser maior que zero."
+            );
+        }
+    }
+
+    private String validarENormalizarTitulo(String titulo) {
         if (titulo == null || titulo.isBlank()) {
             throw new IllegalArgumentException("Título não pode ser nulo ou vazio.");
         }
-        if (titulo.length() > TITULO_MAX_LENGTH) {
+
+        String tituloNormalizado = titulo.strip();
+
+        if (tituloNormalizado.length() > TITULO_MAX_LENGTH) {
             throw new IllegalArgumentException(
                     "Título excede o tamanho máximo de " + TITULO_MAX_LENGTH + " caracteres.");
         }
+        return tituloNormalizado;
     }
 
-    private void validarAutor(String autor) {
+    private String validarENormalizarAutor(String autor) {
         if (autor == null || autor.isBlank()) {
             throw new IllegalArgumentException("Autor não pode ser nulo ou vazio.");
         }
-        if (autor.length() > AUTOR_MAX_LENGTH) {
+
+        String autorNormalizado = autor.strip();
+
+        if (autorNormalizado.length() > AUTOR_MAX_LENGTH) {
             throw new IllegalArgumentException(
                     "Autor excede o tamanho máximo de " + AUTOR_MAX_LENGTH + " caracteres.");
         }
+        return autorNormalizado;
     }
 
-    private void validarCategoria(String categoria) {
+    private String validarENormalizarCategoria(String categoria) {
         if (categoria == null || categoria.isBlank()) {
             throw new IllegalArgumentException("Categoria não pode ser nula ou vazia.");
         }
-        if (categoria.length() > CATEGORIA_MAX_LENGTH) {
+
+        String categoriaNormalizada = categoria.strip();
+
+        if (categoriaNormalizada.length() > CATEGORIA_MAX_LENGTH) {
             throw new IllegalArgumentException(
                     "Categoria excede o tamanho máximo de " + CATEGORIA_MAX_LENGTH + " caracteres.");
         }
+        return categoriaNormalizada;
     }
 
-    private void validarAnoPublicacao(Integer anoPublicacao) {
+    private Integer validarENormalizarAnoPublicacao(Integer anoPublicacao) {
         if (anoPublicacao == null) {
             throw new IllegalArgumentException("Ano de publicação não pode ser nulo.");
         }
@@ -155,20 +182,20 @@ public class Livro {
             throw new IllegalArgumentException(
                     "Ano de publicação deve estar entre " + ANO_PUBLICACAO_MINIMO + " e " + anoAtual + ".");
         }
+
+        return anoPublicacao;
     }
 
-    private String normalizarIsbn(String rawIsbn) {
+    public static String normalizarIsbn(String rawIsbn) {
         if (rawIsbn == null || rawIsbn.isBlank()) {
             throw new IllegalArgumentException("ISBN não pode ser nulo ou vazio.");
         }
-        return CARACTERES_ISBN_REMOVER.matcher(rawIsbn).replaceAll("").toUpperCase();
-    }
-
-    private void validarIsbn(String isbnNormalizado) {
+        String isbnNormalizado = CARACTERES_ISBN_REMOVER.matcher(rawIsbn).replaceAll("").toUpperCase(Locale.ROOT);
         if (!ISBN_PATTERN.matcher(isbnNormalizado).matches()) {
             throw new IllegalArgumentException(
                     "ISBN inválido: deve ter 10 ou 13 dígitos (hífens e espaços são ignorados).");
         }
+        return isbnNormalizado;
     }
 
     @Override

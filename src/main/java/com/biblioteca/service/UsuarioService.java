@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import com.biblioteca.dao.EmprestimoDAO;
 import com.biblioteca.dao.UsuarioDAO;
 import com.biblioteca.exception.RegraNegocioException;
 import com.biblioteca.exception.UsuarioNaoEncontradoException;
@@ -13,10 +14,13 @@ import com.biblioteca.util.CpfValidator;
 public class UsuarioService {
 
     private final UsuarioDAO usuarioDAO;
+    private final EmprestimoDAO emprestimoDAO;
 
-    public UsuarioService(UsuarioDAO usuarioDAO) {
+    public UsuarioService(UsuarioDAO usuarioDAO, EmprestimoDAO emprestimoDAO) {
         this.usuarioDAO = Objects.requireNonNull(
                 usuarioDAO, "UsuarioDAO não pode ser nulo.");
+        this.emprestimoDAO = Objects.requireNonNull(
+                emprestimoDAO, "EmprestimoDAO não pode ser nulo.");
     }
 
     public Usuario buscarPorId(Long id) {
@@ -31,11 +35,18 @@ public class UsuarioService {
                 usuario, "Usuário não pode ser nulo.");
 
         String cpf = validarCpf(usuario.getCpf());
+        String email = Usuario.normalizarEmail(usuario.getEmail());
         usuario.setCpf(cpf);
+        usuario.setEmail(email);
 
         if (usuarioDAO.buscarPorCpf(cpf).isPresent()) {
             throw new RegraNegocioException(
                     "Já existe um usuário cadastrado com este CPF.");
+        }
+
+        if (usuarioDAO.buscarPorEmail(email).isPresent()) {
+            throw new RegraNegocioException(
+                    "Já existe um usuário cadastrado com este e-mail.");
         }
 
         return usuarioDAO.salvar(usuario);
@@ -56,23 +67,27 @@ public class UsuarioService {
         validarId(usuario.getId());
 
         String cpf = validarCpf(usuario.getCpf());
+        String email = Usuario.normalizarEmail(usuario.getEmail());
         usuario.setCpf(cpf);
+        usuario.setEmail(email);
 
-        // Verifica se o usuário existe.
         buscarPorId(usuario.getId());
 
-        Optional<Usuario> usuarioCPF =
-                usuarioDAO.buscarPorCpf(cpf);
-
-        if (usuarioCPF.isPresent()
-                && !usuarioCPF.get().getId().equals(usuario.getId())) {
+        Optional<Usuario> usuarioComMesmoCpf = usuarioDAO.buscarPorCpf(cpf);
+        if (usuarioComMesmoCpf.isPresent()
+                && !usuarioComMesmoCpf.get().getId().equals(usuario.getId())) {
             throw new RegraNegocioException(
                     "O CPF informado já está cadastrado.");
         }
 
-        boolean atualizado = usuarioDAO.atualizar(usuario);
+        Optional<Usuario> usuarioComMesmoEmail = usuarioDAO.buscarPorEmail(email);
+        if (usuarioComMesmoEmail.isPresent()
+                && !usuarioComMesmoEmail.get().getId().equals(usuario.getId())) {
+            throw new RegraNegocioException(
+                    "O e-mail informado já está cadastrado.");
+        }
 
-        if (!atualizado) {
+        if (!usuarioDAO.atualizar(usuario)) {
             throw new UsuarioNaoEncontradoException(usuario.getId());
         }
     }
@@ -82,7 +97,14 @@ public class UsuarioService {
 
         buscarPorId(id);
 
-        usuarioDAO.deletar(id);
+        if (emprestimoDAO.existeEmprestimoPorUsuario(id)) {
+            throw new RegraNegocioException(
+                    "Não é possível excluir um usuário que possui histórico de empréstimos.");
+        }
+
+        if (!usuarioDAO.deletar(id)) {
+            throw new UsuarioNaoEncontradoException(id);
+        }
     }
 
     private void validarId(Long id) {

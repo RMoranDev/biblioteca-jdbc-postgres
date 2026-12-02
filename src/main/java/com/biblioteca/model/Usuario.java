@@ -1,10 +1,19 @@
 package com.biblioteca.model;
 
 import java.time.OffsetDateTime;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
+
 import com.biblioteca.util.CpfValidator;
 
 public class Usuario {
+    private static final int NOME_MAX_LENGTH = 150;
+    private static final int EMAIL_MAX_LENGTH = 150;
+    private static final int TELEFONE_MAX_LENGTH = 20;
+
+    private static final Pattern EMAIL_PATTERN =
+            Pattern.compile("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
 
     private Long id;
     private String nome;
@@ -15,22 +24,24 @@ public class Usuario {
     private OffsetDateTime criadoEm;
     private OffsetDateTime atualizadoEm;
 
-    // Construtor padrão
-    public Usuario() {
-    }
-
-    // Construtor para cadastro inicial (ativo por padrão)
     public Usuario(String nome, String cpf, String email, String telefone) {
-        this.nome = Objects.requireNonNull(nome, "Nome é obrigatório");
-        validarEAtribuirCpf(cpf);
-        this.email = Objects.requireNonNull(email, "E-mail é obrigatório");
-        this.telefone = telefone;
+        this.nome = validarENormalizarNome(nome);
+        this.cpf = validarENormalizarCpf(cpf);
+        this.email = validarENormalizarEmail(email);
+        this.telefone = validarENormalizarTelefone(telefone);
         this.ativo = true;
     }
 
-    // Construtor completo (usado pelo DAO ao mapear o ResultSet)
-    public Usuario(Long id, String nome, String cpf, String email, String telefone, Boolean ativo,
-            OffsetDateTime criadoEm, OffsetDateTime atualizadoEm) {
+    public Usuario(
+            Long id,
+            String nome,
+            String cpf,
+            String email,
+            String telefone,
+            boolean ativo,
+            OffsetDateTime criadoEm,
+            OffsetDateTime atualizadoEm) {
+
         this.id = id;
         this.nome = nome;
         this.cpf = cpf;
@@ -41,12 +52,12 @@ public class Usuario {
         this.atualizadoEm = atualizadoEm;
     }
 
-    // Getters e Setters
     public Long getId() {
         return id;
     }
 
     public void setId(Long id) {
+        validarId(id);
         this.id = id;
     }
 
@@ -55,7 +66,7 @@ public class Usuario {
     }
 
     public void setNome(String nome) {
-        this.nome = nome;
+        this.nome = validarENormalizarNome(nome);
     }
 
     public String getCpf() {
@@ -63,7 +74,7 @@ public class Usuario {
     }
 
     public void setCpf(String cpf) {
-        validarEAtribuirCpf(cpf);
+        this.cpf = validarENormalizarCpf(cpf);
     }
 
     public String getEmail() {
@@ -71,7 +82,7 @@ public class Usuario {
     }
 
     public void setEmail(String email) {
-        this.email = email;
+        this.email = validarENormalizarEmail(email);
     }
 
     public String getTelefone() {
@@ -79,7 +90,7 @@ public class Usuario {
     }
 
     public void setTelefone(String telefone) {
-        this.telefone = telefone;
+        this.telefone = validarENormalizarTelefone(telefone);
     }
 
     public boolean isAtivo() {
@@ -106,21 +117,80 @@ public class Usuario {
         this.atualizadoEm = atualizadoEm;
     }
 
-    private void validarEAtribuirCpf(String cpf) {
+    private void validarId(Long id) {
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException("ID do usuário deve ser maior que zero.");
+        }
+    }
+
+    private String validarENormalizarNome(String nome) {
+        if (nome == null || nome.isBlank()) {
+            throw new IllegalArgumentException("Nome não pode ser nulo ou vazio.");
+        }
+
+        nome = nome.strip();
+
+        if (nome.length() > NOME_MAX_LENGTH) {
+            throw new IllegalArgumentException(
+                    "Nome excede o tamanho máximo de " + NOME_MAX_LENGTH + " caracteres.");
+        }
+
+        return nome;
+    }
+
+    private String validarENormalizarCpf(String cpf) {
         if (!CpfValidator.isValid(cpf)) {
             throw new IllegalArgumentException("CPF inválido: " + cpf);
         }
-        this.cpf = CpfValidator.apenasDigitos(cpf);
+
+        return CpfValidator.apenasDigitos(cpf);
+    }
+
+    public static String normalizarEmail(String email) {
+        if (email == null || email.isBlank()) {
+            throw new IllegalArgumentException("E-mail não pode ser nulo ou vazio.");
+        }
+
+        String emailNormalizado = email.strip().toLowerCase(Locale.ROOT);
+
+        if (emailNormalizado.length() > EMAIL_MAX_LENGTH) {
+            throw new IllegalArgumentException(
+                    "E-mail excede o tamanho máximo de " + EMAIL_MAX_LENGTH + " caracteres.");
+        }
+
+        if (!EMAIL_PATTERN.matcher(emailNormalizado).matches()) {
+            throw new IllegalArgumentException("Formato de e-mail inválido.");
+        }
+
+        return emailNormalizado;
+    }
+
+    private String validarENormalizarEmail(String email) {
+        return normalizarEmail(email);
+    }
+
+    private String validarENormalizarTelefone(String telefone) {
+        if (telefone == null || telefone.isBlank()) {
+            return null;
+        }
+
+        telefone = telefone.strip();
+
+        if (telefone.length() > TELEFONE_MAX_LENGTH) {
+            throw new IllegalArgumentException(
+                    "Telefone excede o tamanho máximo de " + TELEFONE_MAX_LENGTH + " caracteres.");
+        }
+
+        return telefone;
     }
 
     @Override
     public boolean equals(Object o) {
         if (this == o)
             return true;
-        if (o == null || getClass() != o.getClass())
+        if (!(o instanceof Usuario usuario))
             return false;
-        Usuario usuario = (Usuario) o;
-        return Objects.equals(cpf, usuario.cpf);
+        return cpf != null && cpf.equals(usuario.cpf);
     }
 
     @Override
@@ -133,7 +203,7 @@ public class Usuario {
         return "Usuario{" +
                 "id=" + id +
                 ", nome='" + nome + '\'' +
-                ", cpf='" + mascararCpf(cpf) + '\'' +
+                ", cpf='" + CpfValidator.mascarar(cpf) + '\'' +
                 ", email='" + email + '\'' +
                 ", telefone='" + telefone + '\'' +
                 ", ativo=" + ativo +
@@ -141,12 +211,4 @@ public class Usuario {
                 ", atualizadoEm=" + atualizadoEm +
                 '}';
     }
-
-    private String mascararCpf(String cpf) {
-    if (cpf == null || cpf.length() != 11) {
-        return cpf;
-    }
-    return cpf.substring(0, 3) + ".***.***-" + cpf.substring(9);
-}
-
 }

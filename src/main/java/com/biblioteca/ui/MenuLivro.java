@@ -2,6 +2,8 @@ package com.biblioteca.ui;
 
 import com.biblioteca.model.Livro;
 import com.biblioteca.service.LivroService;
+
+import java.util.Optional;
 import java.util.Scanner;
 
 public class MenuLivro {
@@ -17,14 +19,15 @@ public class MenuLivro {
         int opcao;
         do {
             exibirMenu();
-            opcao = LeitorConsole.lerOpcao(scanner, "Escolha uma opção: ", 0, 5);
+            opcao = LeitorConsole.lerOpcao(scanner, "Escolha uma opção: ", 0, 6);
             try {
                 switch (opcao) {
                     case 1 -> cadastrar();
-                    case 2 -> LeitorConsole.exibirLista("LIVROS", livroService.buscarTodos());
-                    case 3 -> LeitorConsole.exibirResultado("LIVRO", livroService.buscarPorId(lerId()));
-                    case 4 -> atualizar();
-                    case 5 -> excluir();
+                    case 2 -> LeitorConsole.exibirLista("LIVROS", livroService.buscarTodos(), MenuLivro::formatar);
+                    case 3 -> LeitorConsole.exibirResultado("LIVRO", formatar(livroService.buscarPorId(lerId())));
+                    case 4 -> buscarPorIsbn();
+                    case 5 -> atualizar();
+                    case 6 -> excluir();
                     case 0 -> { }
                     default -> throw new IllegalStateException("Opção já validada.");
                 }
@@ -35,23 +38,34 @@ public class MenuLivro {
     }
 
     private void cadastrar() {
-        LeitorConsole.sucesso("Livro cadastrado: " + livroService.cadastrar(lerDadosLivro()));
-    }
-
-    private void atualizar() {
-        Long id = lerId();
-        Livro livro = lerDadosLivro();
-        livro.setId(id);
-        livroService.atualizar(livro);
-        LeitorConsole.sucesso("Livro atualizado.");
-    }
-
-    private Livro lerDadosLivro() {
-        return new Livro(LeitorConsole.lerTexto(scanner, "Título: "),
+        Livro livro = new Livro(
+                LeitorConsole.lerTexto(scanner, "Título: "),
                 LeitorConsole.lerTexto(scanner, "Autor: "),
                 LeitorConsole.lerTexto(scanner, "ISBN: "),
                 LeitorConsole.lerInteiro(scanner, "Ano de publicação: "),
                 LeitorConsole.lerTexto(scanner, "Categoria: "));
+        LeitorConsole.sucesso("Livro cadastrado: " + formatar(livroService.cadastrar(livro)));
+    }
+
+    private void buscarPorIsbn() {
+        String isbn = LeitorConsole.lerTexto(scanner, "ISBN: ");
+        Optional<Livro> livro = livroService.buscarPorIsbn(isbn);
+        if (livro.isPresent()) {
+            LeitorConsole.exibirResultado("LIVRO", formatar(livro.get()));
+        } else {
+            LeitorConsole.aviso("Nenhum livro encontrado com o ISBN informado.");
+        }
+    }
+
+    private void atualizar() {
+        Livro livro = livroService.buscarPorId(lerId());
+        livro.setTitulo(LeitorConsole.lerTexto(scanner, "Título: "));
+        livro.setAutor(LeitorConsole.lerTexto(scanner, "Autor: "));
+        livro.setIsbn(LeitorConsole.lerTexto(scanner, "ISBN: "));
+        livro.setAnoPublicacao(LeitorConsole.lerInteiro(scanner, "Ano de publicação: "));
+        livro.setCategoria(LeitorConsole.lerTexto(scanner, "Categoria: "));
+        livroService.atualizar(livro);
+        LeitorConsole.sucesso("Livro atualizado.");
     }
 
     private void excluir() {
@@ -70,7 +84,22 @@ public class MenuLivro {
 
     private void exibirMenu() {
         LeitorConsole.exibirMenu("LIVROS",
-                "1 - Cadastrar", "2 - Listar", "3 - Buscar por ID", "4 - Atualizar",
-                "5 - Excluir", "0 - Voltar ao menu principal");
+                "1 - Cadastrar",
+                "2 - Listar",
+                "3 - Buscar por ID",
+                "4 - Buscar por ISBN",
+                "5 - Atualizar",
+                "6 - Excluir",
+                "0 - Voltar ao menu principal");
+    }
+
+    private static String formatar(Livro livro) {
+        return "ID: %d | %s - %s | ISBN: %s | Ano: %d | Categoria: %s".formatted(
+                livro.getId(),
+                livro.getTitulo(),
+                livro.getAutor(),
+                livro.getIsbn(),
+                livro.getAnoPublicacao(),
+                livro.getCategoria());
     }
 }

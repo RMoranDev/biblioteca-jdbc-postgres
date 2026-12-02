@@ -7,7 +7,9 @@ import com.biblioteca.model.Emprestimo;
 
 public interface EmprestimoDAO {
 
-    Emprestimo salvar(Emprestimo emprestimo);
+    Emprestimo registrarComExemplarDisponivel(Emprestimo emprestimo);
+
+    boolean finalizarComExemplarDisponivel(Emprestimo emprestimo);
 
     Optional<Emprestimo> buscarPorId(Long id);
 
@@ -15,11 +17,9 @@ public interface EmprestimoDAO {
 
     boolean atualizar(Emprestimo emprestimo);
 
-    boolean deletar(Long id);
-
     boolean existeEmprestimoEmAbertoPorUsuario(Long usuarioId);
 
-    boolean existeEmprestimoPorExemplar(Long exemplarId);
+    boolean existeEmprestimoPorUsuario(Long usuarioId);
 
-    boolean existeEmprestimoAtivoPorExemplar(Long exemplarId);
+    boolean existeEmprestimoPorExemplar(Long exemplarId);
 }

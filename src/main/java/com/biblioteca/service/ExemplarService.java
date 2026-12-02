@@ -1,11 +1,12 @@
 package com.biblioteca.service;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.List;
 
 import com.biblioteca.dao.EmprestimoDAO;
 import com.biblioteca.dao.ExemplarDAO;
+import com.biblioteca.exception.ExemplarNaoEncontradoException;
 import com.biblioteca.exception.RegraNegocioException;
 import com.biblioteca.model.Exemplar;
 import com.biblioteca.model.Livro;
@@ -20,9 +21,9 @@ public class ExemplarService {
     public ExemplarService(ExemplarDAO exemplarDAO,
             LivroService livroService,
             EmprestimoDAO emprestimoDAO) {
-        this.exemplarDAO = exemplarDAO;
-        this.livroService = livroService;
-        this.emprestimoDAO = emprestimoDAO;
+        this.exemplarDAO = Objects.requireNonNull(exemplarDAO, "ExemplarDAO não pode ser nulo.");
+        this.livroService = Objects.requireNonNull(livroService, "LivroService não pode ser nulo.");
+        this.emprestimoDAO = Objects.requireNonNull(emprestimoDAO, "EmprestimoDAO não pode ser nulo.");
     }
 
     public Exemplar buscarPorId(Long id) {
@@ -33,9 +34,8 @@ public class ExemplarService {
                     "ID deve ser maior que zero.");
         }
 
-        Optional<Exemplar> exemplar = this.exemplarDAO.buscarPorId(id);
-        return exemplar.orElseThrow(() -> new RegraNegocioException(
-                "Exemplar não encontrado! ID: " + id + ", Tipo: " + Exemplar.class.getSimpleName()));
+        return this.exemplarDAO.buscarPorId(id)
+                .orElseThrow(() -> new ExemplarNaoEncontradoException(id));
     }
 
     public List<Exemplar> buscarTodos() {
@@ -45,7 +45,7 @@ public class ExemplarService {
     public Exemplar cadastrar(Exemplar exemplar) {
         Objects.requireNonNull(exemplar, "Exemplar não pode ser nulo.");
 
-        String codigo = validarCodigoPatrimonio(exemplar.getCodigoPatrimonio());
+        String codigo = Exemplar.normalizarCodigoPatrimonio(exemplar.getCodigoPatrimonio());
 
         if (exemplarDAO.buscarPorCodigoPatrimonio(codigo).isPresent()) {
             throw new RegraNegocioException("Já existe um exemplar com este código de patrimônio.");
@@ -56,21 +56,19 @@ public class ExemplarService {
         exemplar.setCodigoPatrimonio(codigo);
 
         return this.exemplarDAO.salvar(exemplar);
-
     }
 
     public void atualizar(Exemplar exemplar) {
         Objects.requireNonNull(exemplar, "Exemplar não pode ser nulo.");
 
-        String codigo = validarCodigoPatrimonio(exemplar.getCodigoPatrimonio());
-        
+        String codigo = Exemplar.normalizarCodigoPatrimonio(exemplar.getCodigoPatrimonio());
+
         Exemplar existente = buscarPorId(exemplar.getId());
 
         Optional<Exemplar> outroExemplar = exemplarDAO.buscarPorCodigoPatrimonio(codigo);
 
         if (outroExemplar.isPresent()
                 && !outroExemplar.get().getId().equals(exemplar.getId())) {
-
             throw new RegraNegocioException(
                     "O código de patrimônio já pertence a outro exemplar.");
         }
@@ -78,7 +76,9 @@ public class ExemplarService {
         existente.setCodigoPatrimonio(codigo);
         existente.setObservacoes(exemplar.getObservacoes());
 
-        this.exemplarDAO.atualizar(existente);
+        if (!this.exemplarDAO.atualizar(existente)) {
+            throw new ExemplarNaoEncontradoException(existente.getId());
+        }
     }
 
     public void deletar(Long id) {
@@ -94,29 +94,9 @@ public class ExemplarService {
                     "Não é possível excluir um exemplar que possui histórico de empréstimos.");
         }
 
-        this.exemplarDAO.deletar(id);
-    }
-
-    public void marcarComoEmprestado(Long id) {
-        Exemplar exemplar = buscarPorId(id);
-
-        if (exemplar.getStatus() != StatusExemplar.DISPONIVEL) {
-            throw new RegraNegocioException("Apenas exemplares disponíveis podem ser emprestados.");
+        if (!this.exemplarDAO.deletar(id)) {
+            throw new ExemplarNaoEncontradoException(id);
         }
-
-        exemplar.setStatus(StatusExemplar.EMPRESTADO);
-        this.exemplarDAO.atualizar(exemplar);
-    }
-
-    public void marcarComoDisponivel(Long id) { // usado na devolução
-        Exemplar exemplar = buscarPorId(id);
-
-        if (exemplar.getStatus() != StatusExemplar.EMPRESTADO) {
-            throw new RegraNegocioException("Apenas exemplares emprestados podem ser devolvidos.");
-        }
-
-        exemplar.setStatus(StatusExemplar.DISPONIVEL);
-        this.exemplarDAO.atualizar(exemplar);
     }
 
     public void marcarComoPerdido(Long id) {
@@ -129,15 +109,8 @@ public class ExemplarService {
         }
 
         exemplar.setStatus(StatusExemplar.PERDIDO);
-        this.exemplarDAO.atualizar(exemplar);
-    }
-
-    private String validarCodigoPatrimonio(String codigo) {
-        if (codigo == null || codigo.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Código de patrimônio não pode ser nulo ou vazio.");
+        if (!this.exemplarDAO.atualizar(exemplar)) {
+            throw new ExemplarNaoEncontradoException(id);
         }
-
-        return codigo.strip();
     }
 }

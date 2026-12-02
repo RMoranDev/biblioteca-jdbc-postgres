@@ -52,13 +52,16 @@ public class UsuarioDAOImpl implements UsuarioDAO {
                             rs.getObject("criado_em", OffsetDateTime.class));
                     usuario.setAtualizadoEm(
                             rs.getObject("atualizado_em", OffsetDateTime.class));
+                } else {
+                    throw new DAOException(
+                            "Não foi possível recuperar os dados do usuário cadastrado.");
                 }
             }
 
             return usuario;
 
         } catch (SQLException e) {
-            throw new DAOException("Já existe um usuário com este CPF.", e);
+            throw new DAOException("Erro ao salvar usuário na base de dados.", e);
         }
     }
 
@@ -100,7 +103,28 @@ public class UsuarioDAOImpl implements UsuarioDAO {
             return Optional.empty();
 
         } catch (SQLException e) {
-            throw new DAOException("Erro ao buscar usuário no banco de dados.", e);
+            throw new DAOException("Erro ao buscar usuário pelo CPF no banco de dados.", e);
+        }
+    }
+
+    @Override
+    public Optional<Usuario> buscarPorEmail(String email) {
+        String sql = SELECT_USUARIO + " WHERE LOWER(email) = LOWER(?)";
+        try (Connection conn = ConnectionFactory.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, email);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return Optional.of(extrairUsuario(rs));
+                }
+            }
+
+            return Optional.empty();
+
+        } catch (SQLException e) {
+            throw new DAOException("Erro ao buscar usuário pelo e-mail no banco de dados.", e);
         }
     }
 
@@ -110,12 +134,11 @@ public class UsuarioDAOImpl implements UsuarioDAO {
 
         String sql = SELECT_USUARIO + " ORDER BY id";
         try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
+                PreparedStatement ps = conn.prepareStatement(sql);
+                ResultSet rs = ps.executeQuery()) {
 
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    usuarios.add(extrairUsuario(rs));
-                }
+            while (rs.next()) {
+                usuarios.add(extrairUsuario(rs));
             }
 
             return usuarios;
@@ -149,15 +172,15 @@ public class UsuarioDAOImpl implements UsuarioDAO {
             return ps.executeUpdate() > 0;
 
         } catch (SQLException e) {
-            throw new DAOException("Erro ao atualizar usuário no banco de dados", e);
+            throw new DAOException("Erro ao atualizar usuário no banco de dados.", e);
         }
     }
 
     @Override
     public boolean deletar(Long id) {
         String sql = """
-                    DELETE FROM usuarios
-                    WHERE id = ?
+                DELETE FROM usuarios
+                WHERE id = ?
                 """;
         try (Connection conn = ConnectionFactory.getConnection();
                 PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -182,5 +205,4 @@ public class UsuarioDAOImpl implements UsuarioDAO {
                 rs.getObject("criado_em", OffsetDateTime.class),
                 rs.getObject("atualizado_em", OffsetDateTime.class));
     }
-
 }

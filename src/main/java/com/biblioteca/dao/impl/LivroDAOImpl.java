@@ -44,7 +44,7 @@ public class LivroDAOImpl implements LivroDAO {
             ps.setString(1, livro.getTitulo());
             ps.setString(2, livro.getAutor());
             ps.setString(3, livro.getIsbn());
-            ps.setInt(4, livro.getAnoPublicacao());
+            ps.setObject(4, livro.getAnoPublicacao(), Types.SMALLINT);
             ps.setString(5, livro.getCategoria());
 
 
@@ -143,7 +143,7 @@ public class LivroDAOImpl implements LivroDAO {
             ps.setString(1, livro.getTitulo());
             ps.setString(2, livro.getAutor());
             ps.setString(3, livro.getIsbn());
-            ps.setInt(4, livro.getAnoPublicacao());
+            ps.setObject(4, livro.getAnoPublicacao(), Types.SMALLINT);
             ps.setString(5, livro.getCategoria());
             ps.setLong(6, livro.getId());
 

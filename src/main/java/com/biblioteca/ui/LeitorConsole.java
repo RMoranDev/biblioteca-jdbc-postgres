@@ -1,14 +1,13 @@
 package com.biblioteca.ui;
 
 import com.biblioteca.exception.DAOException;
-import com.biblioteca.exception.EmprestimoNaoEncontradoException;
-import com.biblioteca.exception.ExemplarNaoEncontradoException;
-import com.biblioteca.exception.LivroNaoEncontradoException;
+import com.biblioteca.exception.EntidadeNaoEncontradaException;
 import com.biblioteca.exception.RegraNegocioException;
-import com.biblioteca.exception.UsuarioNaoEncontradoException;
 
 import java.util.Collection;
+import java.util.NoSuchElementException;
 import java.util.Scanner;
+import java.util.function.Function;
 
 final class LeitorConsole {
     private LeitorConsole() {
@@ -97,21 +96,21 @@ final class LeitorConsole {
         System.out.println("----------------------------------------");
     }
 
-    static void exibirLista(String titulo, Collection<?> itens) {
+    static <T> void exibirLista(String titulo, Collection<T> itens, Function<T, String> formatador) {
         System.out.println();
         System.out.println("--- " + titulo + " ---");
         if (itens.isEmpty()) {
             aviso("Nenhum registro encontrado.");
             return;
         }
-        itens.forEach(System.out::println);
+        itens.forEach(item -> System.out.println(formatador.apply(item)));
         System.out.println("Total: " + itens.size());
     }
 
-    static void exibirResultado(String titulo, Object resultado) {
+    static void exibirResultado(String titulo, String textoFormatado) {
         System.out.println();
         System.out.println("--- " + titulo + " ---");
-        System.out.println(resultado);
+        System.out.println(textoFormatado);
     }
 
     static void sucesso(String mensagem) {
@@ -127,25 +126,23 @@ final class LeitorConsole {
     }
 
     static void tratarErro(RuntimeException excecao) {
-        if (excecao instanceof DAOException) {
-            erro("Não foi possível acessar os dados no momento. Tente novamente.");
-            return;
+        switch (excecao) {
+            case NoSuchElementException e -> throw e;
+            case DAOException e -> {
+                erro("Não foi possível acessar os dados no momento. Tente novamente.");
+                System.err.println("[DAO] " + e.getMessage());
+                if (e.getCause() != null) {
+                    System.err.println("[DAO] Causa: " + e.getCause().getMessage());
+                }
+            }
+            case IllegalArgumentException e -> erro(e.getMessage());
+            case RegraNegocioException e -> aviso(e.getMessage());
+            case EntidadeNaoEncontradaException e -> aviso(e.getMessage());
+            default -> {
+                erro("Ocorreu um erro inesperado. A operação não foi concluída.");
+                excecao.printStackTrace(System.err);
+            }
         }
-        if (excecao instanceof IllegalArgumentException) {
-            erro(excecao.getMessage());
-            return;
-        }
-        if (excecao instanceof RegraNegocioException
-                || excecao instanceof LivroNaoEncontradoException
-                || excecao instanceof UsuarioNaoEncontradoException
-                || excecao instanceof ExemplarNaoEncontradoException
-                || excecao instanceof EmprestimoNaoEncontradoException) {
-            aviso(excecao.getMessage());
-            return;
-        }
-
-        erro("Ocorreu um erro inesperado. A operação não foi concluída.");
-        excecao.printStackTrace(System.err);
     }
 
     private static String lerLinha(Scanner scanner, String mensagem) {

@@ -31,18 +31,18 @@ CREATE TABLE IF NOT EXISTS public.livros
 
     autor VARCHAR(150) NOT NULL,
 
-    isbn VARCHAR(17) UNIQUE,
+    isbn VARCHAR(17) NOT NULL UNIQUE,
 
-    ano_publicacao SMALLINT,
+    ano_publicacao SMALLINT NOT NULL,
 
-    categoria VARCHAR(50),
+    categoria VARCHAR(50) NOT NULL,
 
     criado_em TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     atualizado_em TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT livros_ano_publicacao_check
-        CHECK (ano_publicacao > 0 AND ano_publicacao <= 2100)
+        CHECK (ano_publicacao >= 1450 AND ano_publicacao <= 2100)
 );
 
 
@@ -159,7 +159,6 @@ CREATE TABLE IF NOT EXISTS public.emprestimos
             status IN (
                 'ATIVO',
                 'DEVOLVIDO',
-                'ATRASADO',
                 'CANCELADO'
             )
         )

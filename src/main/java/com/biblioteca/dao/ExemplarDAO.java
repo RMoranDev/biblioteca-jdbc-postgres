@@ -20,4 +20,6 @@ public interface ExemplarDAO {
     boolean atualizar(Exemplar exemplar);
 
     boolean deletar(Long id);
+
+    boolean existePorLivro(Long livroId);
 }

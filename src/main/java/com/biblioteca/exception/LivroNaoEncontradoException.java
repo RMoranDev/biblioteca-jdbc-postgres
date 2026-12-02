@@ -1,6 +1,6 @@
 package com.biblioteca.exception;
 
-public class LivroNaoEncontradoException extends RuntimeException {
+public class LivroNaoEncontradoException extends EntidadeNaoEncontradaException {
 
     private static final long serialVersionUID = 1L;
 
