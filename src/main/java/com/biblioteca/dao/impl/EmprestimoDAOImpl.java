@@ -10,6 +10,8 @@ import java.util.Optional;
 import com.biblioteca.config.ConnectionFactory;
 import com.biblioteca.dao.EmprestimoDAO;
 import com.biblioteca.exception.DAOException;
+import com.biblioteca.exception.RegraNegocioException;
+import com.biblioteca.exception.UsuarioNaoEncontradoException;
 import com.biblioteca.model.Emprestimo;
 import com.biblioteca.model.Exemplar;
 import com.biblioteca.model.Livro;
@@ -18,6 +20,7 @@ import com.biblioteca.model.StatusExemplar;
 import com.biblioteca.model.Usuario;
 
 public class EmprestimoDAOImpl implements EmprestimoDAO {
+
     private static final String SELECT_EMPRESTIMO = """
             SELECT
                 -- Empréstimo
@@ -65,60 +68,6 @@ public class EmprestimoDAOImpl implements EmprestimoDAO {
             """;
 
     @Override
-    public Emprestimo salvar(Emprestimo emprestimo) {
-        if (emprestimo.getId() != null) {
-            atualizar(emprestimo);
-            return emprestimo;
-        }
-
-        String sql = """
-                            INSERT INTO emprestimos (
-                    exemplar_id,
-                    usuario_id,
-                    data_emprestimo,
-                    data_prevista_devolucao,
-                    data_devolucao_efetiva,
-                    status,
-                    multa_paga
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                RETURNING id, criado_em, atualizado_em
-                """;
-        try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
-
-            ps.setLong(1, emprestimo.getExemplarId());
-            ps.setLong(2, emprestimo.getUsuarioId());
-            ps.setObject(3, emprestimo.getDataEmprestimo());
-            ps.setObject(4, emprestimo.getDataPrevistaDevolucao());
-
-            if (emprestimo.getDataDevolucaoEfetiva() != null) {
-                ps.setObject(5, emprestimo.getDataDevolucaoEfetiva());
-            } else {
-                ps.setNull(5, Types.TIMESTAMP_WITH_TIMEZONE);
-            }
-
-            ps.setString(6, emprestimo.getStatus().name());
-            ps.setBigDecimal(7, emprestimo.getMultaPaga());
-
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    emprestimo.setId(rs.getLong("id"));
-                    emprestimo.setCriadoEm(
-                            rs.getObject("criado_em", OffsetDateTime.class));
-                    emprestimo.setAtualizadoEm(
-                            rs.getObject("atualizado_em", OffsetDateTime.class));
-                }
-            }
-
-            return emprestimo;
-
-        } catch (SQLException e) {
-            throw new DAOException("Erro ao salvar empréstimo na base de dados.", e);
-        }
-    }
-
-    @Override
     public Optional<Emprestimo> buscarPorId(Long id) {
         String sql = SELECT_EMPRESTIMO + " WHERE e.id = ?";
         try (Connection conn = ConnectionFactory.getConnection();
@@ -135,13 +84,13 @@ public class EmprestimoDAOImpl implements EmprestimoDAO {
             return Optional.empty();
 
         } catch (SQLException e) {
-            throw new DAOException("Erro ao buscar emprestimo na base de dados.", e);
+            throw new DAOException("Erro ao buscar empréstimo na base de dados.", e);
         }
     }
 
     @Override
     public List<Emprestimo> buscarTodos() {
-        List<Emprestimo> emprestimo = new ArrayList<>();
+        List<Emprestimo> emprestimos = new ArrayList<>();
 
         String sql = SELECT_EMPRESTIMO + " ORDER BY e.id";
         try (Connection conn = ConnectionFactory.getConnection();
@@ -149,13 +98,13 @@ public class EmprestimoDAOImpl implements EmprestimoDAO {
                 ResultSet rs = ps.executeQuery()) {
 
             while (rs.next()) {
-                emprestimo.add(extrairEmprestimo(rs));
+                emprestimos.add(extrairEmprestimo(rs));
             }
 
-            return emprestimo;
+            return emprestimos;
 
         } catch (SQLException e) {
-            throw new DAOException("Erro ao listar emprestimos no banco de dados.", e);
+            throw new DAOException("Erro ao listar empréstimos no banco de dados.", e);
         }
     }
 
@@ -194,25 +143,7 @@ public class EmprestimoDAOImpl implements EmprestimoDAO {
             return ps.executeUpdate() > 0;
 
         } catch (SQLException e) {
-            throw new DAOException("Erro ao atualizar o emprestimo de ID: " + emprestimo.getId(), e);
-        }
-    }
-
-    @Override
-    public boolean deletar(Long id) {
-        String sql = """
-                    DELETE FROM emprestimos
-                    WHERE id = ?
-                """;
-        try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
-
-            ps.setLong(1, id);
-
-            return ps.executeUpdate() > 0;
-
-        } catch (SQLException e) {
-            throw new DAOException("Erro ao deletar o emprestimo de ID: " + id, e);
+            throw new DAOException("Erro ao atualizar o empréstimo de ID: " + emprestimo.getId(), e);
         }
     }
 
@@ -221,7 +152,7 @@ public class EmprestimoDAOImpl implements EmprestimoDAO {
         String sql = """
                 SELECT 1
                 FROM emprestimos
-                WHERE usuario_id = ? AND status IN (?, ?)
+                WHERE usuario_id = ? AND status = ?
                 LIMIT 1
                 """;
         try (Connection conn = ConnectionFactory.getConnection();
@@ -229,7 +160,6 @@ public class EmprestimoDAOImpl implements EmprestimoDAO {
 
             ps.setLong(1, usuarioId);
             ps.setString(2, StatusEmprestimo.ATIVO.name());
-            ps.setString(3, StatusEmprestimo.ATRASADO.name());
 
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
@@ -237,6 +167,28 @@ public class EmprestimoDAOImpl implements EmprestimoDAO {
 
         } catch (SQLException e) {
             throw new DAOException("Erro ao verificar empréstimos em aberto do usuário de ID: " + usuarioId, e);
+        }
+    }
+
+    @Override
+    public boolean existeEmprestimoPorUsuario(Long usuarioId) {
+        String sql = """
+                SELECT 1
+                FROM emprestimos
+                WHERE usuario_id = ?
+                LIMIT 1
+                """;
+        try (Connection conn = ConnectionFactory.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setLong(1, usuarioId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+
+        } catch (SQLException e) {
+            throw new DAOException("Erro ao verificar empréstimos do usuário de ID: " + usuarioId, e);
         }
     }
 
@@ -263,26 +215,189 @@ public class EmprestimoDAOImpl implements EmprestimoDAO {
     }
 
     @Override
-    public boolean existeEmprestimoAtivoPorExemplar(Long exemplarId) {
-        String sql = """
-                SELECT 1
-                FROM emprestimos
-                WHERE exemplar_id = ? AND status IN (?, ?)
+    public Emprestimo registrarComExemplarDisponivel(Emprestimo emprestimo) {
+        String verificarUsuarioSql = "SELECT ativo FROM usuarios WHERE id = ? FOR UPDATE";
+        String verificarEmprestimoSql = """
+                SELECT 1 FROM emprestimos
+                WHERE usuario_id = ? AND status = ?
                 LIMIT 1
                 """;
-        try (Connection conn = ConnectionFactory.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
+        String verificarEmprestimoExemplarSql = """
+                SELECT 1 FROM emprestimos
+                WHERE exemplar_id = ? AND status = ?
+                LIMIT 1
+                """;
+        String atualizarExemplarSql = """
+                UPDATE exemplares
+                SET status = ?
+                WHERE id = ? AND status = ?
+                """;
+        String inserirEmprestimoSql = """
+                INSERT INTO emprestimos (
+                    exemplar_id, usuario_id, data_emprestimo,
+                    data_prevista_devolucao, data_devolucao_efetiva, status, multa_paga
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                RETURNING id, criado_em, atualizado_em
+                """;
 
-            ps.setLong(1, exemplarId);
-            ps.setString(2, StatusEmprestimo.ATIVO.name());
-            ps.setString(3, StatusEmprestimo.ATRASADO.name());
+        try (Connection conn = ConnectionFactory.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                boolean usuarioAtivo;
+                try (PreparedStatement ps = conn.prepareStatement(verificarUsuarioSql)) {
+                    ps.setLong(1, emprestimo.getUsuarioId());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new UsuarioNaoEncontradoException(emprestimo.getUsuarioId());
+                        }
+                        usuarioAtivo = rs.getBoolean("ativo");
+                    }
+                }
+                if (!usuarioAtivo) {
+                    throw new RegraNegocioException("Usuários inativos não podem realizar empréstimos.");
+                }
 
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
+                try (PreparedStatement ps = conn.prepareStatement(verificarEmprestimoSql)) {
+                    ps.setLong(1, emprestimo.getUsuarioId());
+                    ps.setString(2, StatusEmprestimo.ATIVO.name());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            throw new RegraNegocioException("O usuário já possui um empréstimo em aberto.");
+                        }
+                    }
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(verificarEmprestimoExemplarSql)) {
+                    ps.setLong(1, emprestimo.getExemplarId());
+                    ps.setString(2, StatusEmprestimo.ATIVO.name());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            throw new RegraNegocioException("Este exemplar já possui empréstimo em aberto.");
+                        }
+                    }
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(atualizarExemplarSql)) {
+                    ps.setString(1, StatusExemplar.EMPRESTADO.name());
+                    ps.setLong(2, emprestimo.getExemplarId());
+                    ps.setString(3, StatusExemplar.DISPONIVEL.name());
+                    if (ps.executeUpdate() != 1) {
+                        throw new RegraNegocioException("O exemplar não está disponível para empréstimo.");
+                    }
+                }
+
+                long idGerado;
+                OffsetDateTime criadoEm;
+                OffsetDateTime atualizadoEm;
+                try (PreparedStatement ps = conn.prepareStatement(inserirEmprestimoSql)) {
+                    ps.setLong(1, emprestimo.getExemplarId());
+                    ps.setLong(2, emprestimo.getUsuarioId());
+                    ps.setObject(3, emprestimo.getDataEmprestimo());
+                    ps.setObject(4, emprestimo.getDataPrevistaDevolucao());
+                    ps.setNull(5, Types.TIMESTAMP_WITH_TIMEZONE);
+                    ps.setString(6, emprestimo.getStatus().name());
+                    ps.setBigDecimal(7, emprestimo.getMultaPaga());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new DAOException("Não foi possível recuperar o empréstimo cadastrado.");
+                        }
+                        idGerado = rs.getLong("id");
+                        criadoEm = rs.getObject("criado_em", OffsetDateTime.class);
+                        atualizadoEm = rs.getObject("atualizado_em", OffsetDateTime.class);
+                    }
+                }
+
+                conn.commit();
+                emprestimo.setId(idGerado);
+                emprestimo.setCriadoEm(criadoEm);
+                emprestimo.setAtualizadoEm(atualizadoEm);
+                return emprestimo;
+            } catch (SQLException | RuntimeException e) {
+                rollback(conn, e);
+                if (e instanceof SQLException sqlException) {
+                    throw new DAOException("Erro ao registrar empréstimo.", sqlException);
+                }
+                throw (RuntimeException) e;
+            } finally {
+                restaurarAutoCommit(conn);
             }
-
         } catch (SQLException e) {
-            throw new DAOException("Erro ao verificar empréstimo ativo do exemplar de ID: " + exemplarId, e);
+            throw new DAOException("Erro ao registrar empréstimo.", e);
+        }
+    }
+
+    @Override
+    public boolean finalizarComExemplarDisponivel(Emprestimo emprestimo) {
+        String atualizarEmprestimoSql = """
+                UPDATE emprestimos
+                SET data_devolucao_efetiva = ?, status = ?
+                WHERE id = ? AND status = ?
+                """;
+        String atualizarExemplarSql = """
+                UPDATE exemplares
+                SET status = ?
+                WHERE id = ? AND status = ?
+                """;
+
+        try (Connection conn = ConnectionFactory.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = conn.prepareStatement(atualizarEmprestimoSql)) {
+                    if (emprestimo.getDataDevolucaoEfetiva() == null) {
+                        ps.setNull(1, Types.TIMESTAMP_WITH_TIMEZONE);
+                    } else {
+                        ps.setObject(1, emprestimo.getDataDevolucaoEfetiva());
+                    }
+                    ps.setString(2, emprestimo.getStatus().name());
+                    ps.setLong(3, emprestimo.getId());
+                    ps.setString(4, StatusEmprestimo.ATIVO.name());
+                    if (ps.executeUpdate() != 1) {
+                        conn.rollback();
+                        return false;
+                    }
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(atualizarExemplarSql)) {
+                    ps.setString(1, StatusExemplar.DISPONIVEL.name());
+                    ps.setLong(2, emprestimo.getExemplarId());
+                    ps.setString(3, StatusExemplar.EMPRESTADO.name());
+                    if (ps.executeUpdate() != 1) {
+                        conn.rollback();
+                        return false;
+                    }
+                }
+
+                conn.commit();
+                return true;
+            } catch (SQLException | RuntimeException e) {
+                rollback(conn, e);
+                if (e instanceof SQLException sqlException) {
+                    throw new DAOException("Erro ao finalizar empréstimo.", sqlException);
+                }
+                throw (RuntimeException) e;
+            } finally {
+                restaurarAutoCommit(conn);
+            }
+        } catch (SQLException e) {
+            throw new DAOException("Erro ao finalizar empréstimo.", e);
+        }
+    }
+
+    private void rollback(Connection conn, Throwable original) {
+        try {
+            conn.rollback();
+        } catch (SQLException rollbackException) {
+            original.addSuppressed(rollbackException);
+        }
+    }
+
+    private void restaurarAutoCommit(Connection conn) {
+        try {
+            if (!conn.getAutoCommit()) {
+                conn.setAutoCommit(true);
+            }
+        } catch (SQLException ignored) {
+            // Conexão será descartada ao fechar.
         }
     }
 
