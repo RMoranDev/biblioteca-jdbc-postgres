@@ -1,5 +1,7 @@
 package com.biblioteca.util;
 
+import java.util.regex.Pattern;
+
 /**
  * Classe utilitária para validação e formatação de CPF.
  *
@@ -14,6 +16,9 @@ package com.biblioteca.util;
 public final class CpfValidator {
 
     private static final int TAMANHO_CPF = 11;
+    private static final Pattern CPF_SEM_MASCARA = Pattern.compile("\\d{11}");
+    private static final Pattern CPF_COM_MASCARA = Pattern.compile("\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}");
+    private static final Pattern NAO_DIGITOS = Pattern.compile("\\D");
 
     private CpfValidator() {
         // classe utilitária, não deve ser instanciada
@@ -28,6 +33,10 @@ public final class CpfValidator {
      */
     public static boolean isValid(String cpf) {
         if (cpf == null) {
+            return false;
+        }
+
+        if (!CPF_SEM_MASCARA.matcher(cpf).matches() && !CPF_COM_MASCARA.matcher(cpf).matches()) {
             return false;
         }
 
@@ -61,7 +70,7 @@ public final class CpfValidator {
         if (cpf == null) {
             return "";
         }
-        return cpf.replaceAll("[^0-9]", "");
+        return NAO_DIGITOS.matcher(cpf).replaceAll("");
     }
 
     /**
@@ -80,6 +89,17 @@ public final class CpfValidator {
                digits.substring(3, 6) + "." +
                digits.substring(6, 9) + "-" +
                digits.substring(9, 11);
+    }
+
+    /**
+     * Mascara os dígitos centrais do CPF para exibição segura (ex.: 123.***.***-09).
+     */
+    public static String mascarar(String cpf) {
+        String digits = apenasDigitos(cpf);
+        if (digits.length() != TAMANHO_CPF) {
+            return cpf;
+        }
+        return digits.substring(0, 3) + ".***.***-" + digits.substring(9);
     }
 
     private static boolean todosDigitosIguais(String digits) {
