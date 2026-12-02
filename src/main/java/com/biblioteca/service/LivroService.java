@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import com.biblioteca.dao.ExemplarDAO;
 import com.biblioteca.dao.LivroDAO;
 import com.biblioteca.exception.LivroNaoEncontradoException;
 import com.biblioteca.exception.RegraNegocioException;
@@ -12,9 +13,11 @@ import com.biblioteca.model.Livro;
 public class LivroService {
 
     private final LivroDAO livroDAO;
+    private final ExemplarDAO exemplarDAO;
 
-    public LivroService(LivroDAO livroDAO) {
-        this.livroDAO = livroDAO;
+    public LivroService(LivroDAO livroDAO, ExemplarDAO exemplarDAO) {
+        this.livroDAO = Objects.requireNonNull(livroDAO, "LivroDAO não pode ser nulo.");
+        this.exemplarDAO = Objects.requireNonNull(exemplarDAO, "ExemplarDAO não pode ser nulo.");
     }
 
     public Livro buscarPorId(Long id) {
@@ -27,10 +30,10 @@ public class LivroService {
     public Livro cadastrar(Livro livro) {
         Objects.requireNonNull(livro, "Livro não pode ser nulo.");
 
-        String isbn = validarIsbn(livro.getIsbn());
-        livro.setIsbn(isbn);
+        String isbnNormalizado = Livro.normalizarIsbn(livro.getIsbn());
+        livro.setIsbn(isbnNormalizado);
 
-        if (livroDAO.buscarPorIsbn(livro.getIsbn()).isPresent()) {
+        if (livroDAO.buscarPorIsbn(isbnNormalizado).isPresent()) {
             throw new RegraNegocioException("Já existe um livro com este ISBN.");
         }
 
@@ -38,7 +41,7 @@ public class LivroService {
     }
 
     public Optional<Livro> buscarPorIsbn(String isbn) {
-        return livroDAO.buscarPorIsbn(validarIsbn(isbn));
+        return livroDAO.buscarPorIsbn(Livro.normalizarIsbn(isbn));
     }
 
     public List<Livro> buscarTodos() {
@@ -49,20 +52,18 @@ public class LivroService {
         Objects.requireNonNull(livro, "Livro não pode ser nulo.");
         validarId(livro.getId());
 
-        String isbn = validarIsbn(livro.getIsbn());
-        livro.setIsbn(isbn);
+        String isbnNormalizado = Livro.normalizarIsbn(livro.getIsbn());
+        livro.setIsbn(isbnNormalizado);
 
         buscarPorId(livro.getId());
 
-        Optional<Livro> livroISBN = livroDAO.buscarPorIsbn(isbn);
+        Optional<Livro> livroComMesmoIsbn = livroDAO.buscarPorIsbn(isbnNormalizado);
 
-        if (livroISBN.isPresent() && !livroISBN.get().getId().equals(livro.getId())) {
+        if (livroComMesmoIsbn.isPresent() && !livroComMesmoIsbn.get().getId().equals(livro.getId())) {
             throw new RegraNegocioException("O ISBN informado já está cadastrado.");
         }
 
-        boolean atualizado = livroDAO.atualizar(livro);
-
-        if (!atualizado) {
+        if (!livroDAO.atualizar(livro)) {
             throw new LivroNaoEncontradoException(livro.getId());
         }
     }
@@ -70,12 +71,16 @@ public class LivroService {
     public void deletar(Long id) {
         validarId(id);
 
-        // Garante que o livro existe antes de tentar excluí-lo.
         buscarPorId(id);
 
-        // A integridade referencial do PostgreSQL deve impedir
-        // a exclusão caso existam exemplares associados.
-        livroDAO.deletar(id);
+        if (exemplarDAO.existePorLivro(id)) {
+            throw new RegraNegocioException(
+                    "Não é possível excluir um livro que possui exemplares cadastrados.");
+        }
+
+        if (!livroDAO.deletar(id)) {
+            throw new LivroNaoEncontradoException(id);
+        }
     }
 
     private void validarId(Long id) {
@@ -85,14 +90,5 @@ public class LivroService {
             throw new IllegalArgumentException(
                     "ID deve ser maior que zero.");
         }
-    }
-
-    private String validarIsbn(String isbn) {
-        if (isbn == null || isbn.isBlank()) {
-            throw new IllegalArgumentException(
-                    "ISBN não pode ser nulo ou vazio.");
-        }
-
-        return isbn.strip();
     }
 }

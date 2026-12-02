@@ -4,9 +4,9 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 
 import com.biblioteca.dao.EmprestimoDAO;
+import com.biblioteca.exception.EmprestimoNaoEncontradoException;
 import com.biblioteca.exception.RegraNegocioException;
 import com.biblioteca.model.Emprestimo;
 import com.biblioteca.model.Exemplar;
@@ -25,9 +25,9 @@ public class EmprestimoService {
 
     public EmprestimoService(EmprestimoDAO emprestimoDAO, ExemplarService exemplarService,
             UsuarioService usuarioService) {
-        this.emprestimoDAO = emprestimoDAO;
-        this.exemplarService = exemplarService;
-        this.usuarioService = usuarioService;
+        this.emprestimoDAO = Objects.requireNonNull(emprestimoDAO, "EmprestimoDAO não pode ser nulo.");
+        this.exemplarService = Objects.requireNonNull(exemplarService, "ExemplarService não pode ser nulo.");
+        this.usuarioService = Objects.requireNonNull(usuarioService, "UsuarioService não pode ser nulo.");
     }
 
     public Emprestimo buscarPorId(Long id) {
@@ -38,9 +38,8 @@ public class EmprestimoService {
                     "ID deve ser maior que zero.");
         }
 
-        Optional<Emprestimo> emprestimo = this.emprestimoDAO.buscarPorId(id);
-        return emprestimo.orElseThrow(() -> new RegraNegocioException(
-                "Empréstimo não encontrado! ID: " + id + ", Tipo: " + Emprestimo.class.getSimpleName()));
+        return this.emprestimoDAO.buscarPorId(id)
+                .orElseThrow(() -> new EmprestimoNaoEncontradoException(id));
     }
 
     public List<Emprestimo> listarTodos() {
@@ -49,26 +48,25 @@ public class EmprestimoService {
 
     public Emprestimo cadastrar(Long usuarioId, Long exemplarId) {
         Usuario usuario = usuarioService.buscarPorId(usuarioId);
-        Exemplar exemplar = exemplarService.buscarPorId(exemplarId);
-
-        validarDisponibilidade(exemplar);
-
-        if (emprestimoDAO.existeEmprestimoAtivoPorExemplar(exemplarId)) {
-            throw new RegraNegocioException("Este exemplar já está emprestado.");
+        if (!usuario.isAtivo()) {
+            throw new RegraNegocioException("Usuários inativos não podem realizar empréstimos.");
         }
+
+        if (emprestimoDAO.existeEmprestimoEmAbertoPorUsuario(usuarioId)) {
+            throw new RegraNegocioException("O usuário já possui um empréstimo em aberto.");
+        }
+
+        Exemplar exemplar = exemplarService.buscarPorId(exemplarId);
+        validarDisponibilidade(exemplar);
 
         LocalDate dataPrevistaDevolucao = LocalDate.now().plusDays(PRAZO_PADRAO_DIAS);
 
         Emprestimo novoEmprestimo = new Emprestimo(
                 exemplar, usuario, dataPrevistaDevolucao);
 
-        exemplarService.marcarComoEmprestado(exemplarId);
-        try {
-            return emprestimoDAO.salvar(novoEmprestimo);
-        } catch (RuntimeException e) {
-            exemplarService.marcarComoDisponivel(exemplarId);
-            throw e;
-        }
+        Emprestimo registrado = emprestimoDAO.registrarComExemplarDisponivel(novoEmprestimo);
+        exemplar.setStatus(StatusExemplar.EMPRESTADO);
+        return registrado;
     }
 
     public Emprestimo devolver(Long emprestimoId) {
@@ -76,11 +74,12 @@ public class EmprestimoService {
 
         emprestimo.registrarDevolucao(OffsetDateTime.now());
 
-        Emprestimo salvo = emprestimoDAO.salvar(emprestimo);
-
-        exemplarService.marcarComoDisponivel(emprestimo.getExemplarId());
-
-        return salvo;
+        if (!emprestimoDAO.finalizarComExemplarDisponivel(emprestimo)) {
+            throw new RegraNegocioException(
+                    "O empréstimo ou o exemplar mudou de estado durante a devolução.");
+        }
+        emprestimo.getExemplar().setStatus(StatusExemplar.DISPONIVEL);
+        return emprestimo;
     }
 
     public Emprestimo renovar(Long emprestimoId) {
@@ -91,7 +90,7 @@ public class EmprestimoService {
                     "Só é possível renovar empréstimos ativos.");
         }
 
-        if (LocalDate.now().isAfter(emprestimo.getDataPrevistaDevolucao())) {
+        if (emprestimo.isAtrasado()) {
             throw new RegraNegocioException("Empréstimo atrasado não pode ser renovado.");
         }
 
@@ -100,16 +99,22 @@ public class EmprestimoService {
 
         emprestimo.setDataPrevistaDevolucao(novaData);
 
-        return emprestimoDAO.salvar(emprestimo);
+        if (!emprestimoDAO.atualizar(emprestimo)) {
+            throw new EmprestimoNaoEncontradoException(emprestimoId);
+        }
+        return emprestimo;
     }
 
     public Emprestimo cancelar(Long emprestimoId) {
         Emprestimo emprestimo = buscarPorId(emprestimoId);
 
         emprestimo.cancelar();
-        exemplarService.marcarComoDisponivel(emprestimo.getExemplarId());
-
-        return emprestimoDAO.salvar(emprestimo);
+        if (!emprestimoDAO.finalizarComExemplarDisponivel(emprestimo)) {
+            throw new RegraNegocioException(
+                    "O empréstimo ou o exemplar mudou de estado durante o cancelamento.");
+        }
+        emprestimo.getExemplar().setStatus(StatusExemplar.DISPONIVEL);
+        return emprestimo;
     }
 
     private void validarDisponibilidade(Exemplar exemplar) {
@@ -118,5 +123,4 @@ public class EmprestimoService {
                     "O exemplar não está disponível para empréstimo.");
         }
     }
-
 }
