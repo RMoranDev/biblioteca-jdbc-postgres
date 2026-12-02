@@ -4,6 +4,7 @@ import com.biblioteca.model.Exemplar;
 import com.biblioteca.model.Livro;
 import com.biblioteca.service.ExemplarService;
 import com.biblioteca.service.LivroService;
+
 import java.util.Scanner;
 
 public class MenuExemplar {
@@ -25,8 +26,8 @@ public class MenuExemplar {
             try {
                 switch (opcao) {
                     case 1 -> cadastrar();
-                    case 2 -> LeitorConsole.exibirLista("EXEMPLARES", exemplarService.buscarTodos());
-                    case 3 -> LeitorConsole.exibirResultado("EXEMPLAR", exemplarService.buscarPorId(lerId()));
+                    case 2 -> LeitorConsole.exibirLista("EXEMPLARES", exemplarService.buscarTodos(), MenuExemplar::formatar);
+                    case 3 -> LeitorConsole.exibirResultado("EXEMPLAR", formatar(exemplarService.buscarPorId(lerId())));
                     case 4 -> atualizar();
                     case 5 -> excluir();
                     case 6 -> marcarComoPerdido();
@@ -42,20 +43,18 @@ public class MenuExemplar {
     private void cadastrar() {
         Long livroId = LeitorConsole.lerId(scanner, "ID do livro: ");
         Livro livro = livroService.buscarPorId(livroId);
-        Exemplar exemplar = new Exemplar(livro,
+        Exemplar exemplar = new Exemplar(
+                livro,
                 LeitorConsole.lerTexto(scanner, "Código de patrimônio: "),
                 LeitorConsole.lerTextoOpcional(scanner, "Observações: "));
-        LeitorConsole.sucesso("Exemplar cadastrado: " + exemplarService.cadastrar(exemplar));
+        LeitorConsole.sucesso("Exemplar cadastrado: " + formatar(exemplarService.cadastrar(exemplar)));
     }
 
     private void atualizar() {
-        Long id = lerId();
-        Exemplar atual = exemplarService.buscarPorId(id);
-        Exemplar exemplar = new Exemplar(atual.getLivro(),
-                LeitorConsole.lerTexto(scanner, "Código de patrimônio: "),
-                LeitorConsole.lerTextoOpcional(scanner, "Observações: "));
-        exemplar.setId(id);
-        exemplarService.atualizar(exemplar);
+        Exemplar atual = exemplarService.buscarPorId(lerId());
+        atual.setCodigoPatrimonio(LeitorConsole.lerTexto(scanner, "Código de patrimônio: "));
+        atual.setObservacoes(LeitorConsole.lerTextoOpcional(scanner, "Observações: "));
+        exemplarService.atualizar(atual);
         LeitorConsole.sucesso("Exemplar atualizado.");
     }
 
@@ -80,7 +79,23 @@ public class MenuExemplar {
 
     private void exibirMenu() {
         LeitorConsole.exibirMenu("EXEMPLARES",
-                "1 - Cadastrar", "2 - Listar", "3 - Buscar por ID", "4 - Atualizar",
-                "5 - Excluir", "6 - Marcar como perdido", "0 - Voltar ao menu principal");
+                "1 - Cadastrar",
+                "2 - Listar",
+                "3 - Buscar por ID",
+                "4 - Atualizar",
+                "5 - Excluir",
+                "6 - Marcar como perdido",
+                "0 - Voltar ao menu principal");
+    }
+
+    private static String formatar(Exemplar exemplar) {
+        String titulo = exemplar.getLivro() != null ? exemplar.getLivro().getTitulo() : "-";
+        String obs = exemplar.getObservacoes() != null ? " | Obs: " + exemplar.getObservacoes() : "";
+        return "ID: %d | Patrimônio: %s | Livro: %s | Status: %s%s".formatted(
+                exemplar.getId(),
+                exemplar.getCodigoPatrimonio(),
+                titulo,
+                exemplar.getStatus(),
+                obs);
     }
 }
