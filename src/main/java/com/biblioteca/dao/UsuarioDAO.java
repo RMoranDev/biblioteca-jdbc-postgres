@@ -13,6 +13,8 @@ public interface UsuarioDAO {
 
     Optional<Usuario> buscarPorCpf(String cpf);
 
+    Optional<Usuario> buscarPorEmail(String email);
+
     List<Usuario> buscarTodos();
 
     boolean atualizar(Usuario usuario);
